@@ -116,6 +116,81 @@ const CASES = [
   ['sneakers, any colour is fine, under $60', { noPreference: ['color'], budget: { min: null, max: 60 } }],
   ['faux leather jacket', { constraints: { material: ['faux leather'] } }],
   ['a full zip fleece in grey', { constraints: { closure: ['zipper'], material: ['fleece'], color: ['grey'] } }],
+
+  // The refusal comes after the value. Nothing in front of it says no.
+  ['a belt, leather is a no for me', { constraints: {}, exclude: { material: ['leather'] }, excludeTerms: ['leather'], has: ['belt'], lacks: ['no', 'leather'] }],
+  ['a belt in canvas, leather is not okay', { constraints: { material: ['canvas'] }, exclude: { material: ['leather'] } }],
+  ['boots, with suede ruled out entirely', { constraints: {}, exclude: { material: ['suede'] }, has: ['boots'] }],
+  ['leather or suede is a no, sneakers', { constraints: {}, exclude: { material: ['leather', 'suede'] } }],
+  ['sneakers, suede and leather are out', { constraints: {}, exclude: { material: ['leather', 'suede'] } }],
+  ['buttons are fine, zippers are not, a shirt', { constraints: { closure: ['button'] }, exclude: { closure: ['zipper'] } }],
+  ['leather? no thanks, a belt', { constraints: {}, exclude: { material: ['leather'] } }],
+  ['boots: waterproof=yes, leather=no', { constraints: { waterproof: ['water resistant'] }, exclude: { material: ['leather'] } }],
+  ['a wool-free sweater', { constraints: {}, exclude: { material: ['wool'] } }],
+  ['non-leather belt', { constraints: {}, exclude: { material: ['leather'] } }],
+  ['leave leather out of it, a wallet', { constraints: {}, exclude: { material: ['leather'] } }],
+  ["a wallet, if it has a zipper I don't want it", { constraints: {}, exclude: { closure: ['zipper'] } }],
+  ['wool makes me itch, a sweater', { constraints: {}, exclude: { material: ['wool'] } }],
+
+  // More ways to say no in front.
+  ["a wallet, please don’t show me leather", { constraints: {}, exclude: { material: ['leather'] } }],
+  ['hard pass on leather, a wallet', { constraints: {}, exclude: { material: ['leather'] } }],
+  ['find a warm hat, he is allergic to wool', { constraints: {}, exclude: { material: ['wool'] } }],
+  ["shoes that don't have laces", { constraints: {}, exclude: { closure: ['lace-up'] } }],
+  ["I don't have a leather belt, can you recommend one", { constraints: { material: ['leather'] }, exclude: {} }],
+  ['not interested in anything athletic, dress shoes', { constraints: { occasion: ['formal'] }, exclude: { occasion: ['athletic'] } }],
+  ['not a big fan of logos, a plain hoodie', { exclude: {}, excludeTerms: ['logo'], bansNot: ['big', 'fan'] }],
+  ['no leather or suede, sneakers', { constraints: {}, exclude: { material: ['leather', 'suede'] } }],
+  ['neither leather nor suede, a wallet', { constraints: {}, exclude: { material: ['leather', 'suede'] } }],
+  ['sneakers, no nike or adidas please', { excludeTerms: ['nike', 'adida'], has: ['sneakers'] }],
+  ['running shoes in any color but black', { exclude: { color: ['black'] }, constraints: { occasion: ['athletic'] } }],
+
+  // Two refusals that add up to a requirement.
+  ['nothing but leather for this belt', { constraints: { material: ['leather'] }, exclude: {} }],
+  ['anything but leather is a no for this belt', { constraints: { material: ['leather'] }, exclude: {} }],
+  ["don't show me anything that isn't leather, a belt", { constraints: { material: ['leather'] }, exclude: {} }],
+  ["I won't accept anything other than cotton, socks", { constraints: { material: ['cotton'] }, exclude: {} }],
+  ['no pockets, no deal, cargo shorts', { constraints: { pocket: ['with pockets'] }, exclude: {} }],
+  ['not laces and anything but suede, boots', { constraints: {}, exclude: { closure: ['lace-up'], material: ['suede'] } }],
+
+  // Neither asked for nor refused.
+  ["it doesn't have to be leather, just a brown belt", { constraints: { color: ['brown'] }, exclude: {} }],
+  ['a belt, leather is not a must', { constraints: {}, exclude: {} }],
+  ["I don't care if it's leather, a black wallet", { constraints: { color: ['black'] }, exclude: {} }],
+  ["I don't mind suede, chelsea boots", { constraints: {}, exclude: {} }],
+  ['not only leather but also suede, chelsea boots', { constraints: { material: ['leather', 'suede'] }, exclude: {} }],
+  ['not sure about the color, a plain tie', { constraints: {}, exclude: {}, excludeTerms: [] }],
+
+  // Waved through.
+  ['a hoodie, regardless of material', { noPreference: ['material'], constraints: {}, has: ['hoodie'], lacks: ['regardless'] }],
+  ['the material is not important but the fit is: slim fit shirt', { noPreference: ['material'], constraints: { fit: ['slim fit'] } }],
+  ["a hoodie, material wise I'm open to anything", { noPreference: ['material'], constraints: {} }],
+  ['a hoodie, and my user has no particular closure in mind', { noPreference: ['closure'], exclude: {}, excludeTerms: [] }],
+  ["a hoodie, I'll leave the color up to you", { noPreference: ['color'] }],
+  ['running shoes, color any, not black', { noPreference: ['color'], exclude: { color: ['black'] } }],
+  ['shorts with pockets relaxed fit', { noPreference: [], constraints: { pocket: ['with pockets'], fit: ['relaxed fit'] } }],
+
+  // A limit is a limit, however it is put.
+  ["a belt, don't want to spend more than $26", { budget: { min: null, max: 26 }, exclude: {}, excludeTerms: [] }],
+  ['a belt, and the price must not exceed 26 dollars', { budget: { min: null, max: 26 } }],
+  ['a belt, at least $14 but cannot be over $26', { budget: { min: 14, max: 26 } }],
+  ['a belt, maximum price is 26 dollars', { budget: { min: null, max: 26 } }],
+  ['a belt, please do not exceed USD 26', { budget: { min: null, max: 26 } }],
+  ['a belt, with $14 as the lowest acceptable price and $26 as the highest', { budget: { min: 14, max: 26 } }],
+  ['a belt, $26 is my limit', { budget: { min: null, max: 26 } }],
+  ['hoodie 50$ max', { budget: { min: null, max: 50 }, has: ['hoodie'] }],
+  ['hoodie < $50', { budget: { min: null, max: 50 } }],
+  ['max_price=50, leather belt, exclude=suede', { budget: { min: null, max: 50 }, constraints: { material: ['leather'] }, exclude: { material: ['suede'] } }],
+  ['not leather, over $50, a wallet', { budget: { min: 50, max: null }, exclude: { material: ['leather'] } }],
+  ['baseball cap 20 dollars', { budget: { min: 15, max: 25 }, has: ['baseball', 'cap'] }],
+
+  // Words of the request that are no part of the product, and names that sound like them.
+  ['on behalf of my user, I would like to request a canvas wallet, thanks in advance', { constraints: { material: ['canvas'] }, has: ['wallet'], lacks: ['behalf', 'request', 'advance'] }],
+  ['members only jacket', { has: ['only', 'jacket'] }],
+  ['life is good t-shirt', { has: ['good', 't-shirt'] }],
+  ["men's leather belt", { constraints: { material: ['leather'] }, has: ['belt'], lacks: ["men's"] }],
+  ["I'm hunting for a belt", { constraints: {}, has: ['belt'] }],
+  ['hunting jacket', { constraints: { occasion: ['outdoor'] } }],
 ];
 
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
