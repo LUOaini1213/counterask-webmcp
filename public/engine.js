@@ -260,8 +260,8 @@ const DOUBLE_REFUSAL = new RegExp(String.raw`\b(?:${CANNOT}|not|never|nothing|wi
 // "Leave leather out of it", "if it is leather, I'm not interested".
 const TAKE_OUT = /\b(?:leave|leaving|keep|keeping|count|counting|rule|ruling|filter|filtering|screen|screening|cross|crossing|take|taking|strike)(?: (?:the|any|all))?\s+$/;
 const OUT = new RegExp(String.raw`^${NAMED}\s+(?:out|off|away|aside)\b(?:\s+(?:of |from )?(?:the |my |this |your )?(?:list|it|results|search|equation|picture|options))?`);
-const IF_IT_IS = /\bif (?:it|they|there|that)(?:'s|'re| is| are| has| have| comes in| come in)?(?: (?:made (?:of|from|with)|got|any|an?|in|with))*\s+$/;
-const THEN_NO = new RegExp(String.raw`^${NAMED},?\s*(?:then\s+)?(?:(?:i'm|i am|we're|we are|he's|he is|she's|she is|my (?:user|client|customer) is) (?:not interested|out)|(?:(?:i|we|he|she|they|my (?:user|client|customer))\s+)?(?:${CANNOT})\s+(?:want|need|buy|take|like|wear) (?:it|them|that|those)|forget (?:about )?(?:it|them)|skip (?:it|them)|leave it|no (?:thanks|deal|sale)|(?:i'll |i will )?pass)\b`);
+const IF_IT_IS = /\bif (?:it|they|there|that)(?:'s|'re| is| are| has| have| says| say| comes in| come in)?(?: (?:made (?:of|from|with)|got|any|an?|in|with))*\s+$/;
+const THEN_NO = new RegExp(String.raw`^${NAMED},?\s*(?:then\s+)?(?:(?:i'm|i am|we're|we are|he's|he is|she's|she is|my (?:user|client|customer) is) (?:not interested|out)|(?:(?:i|we|he|she|they|my (?:user|client|customer))\s+)?(?:${CANNOT})\s+(?:want|need|buy|take|like|wear) (?:it|them|that|those)|(?:just |please )*(?:forget (?:about )?(?:it|them)|skip (?:it|them)|leave (?:it|them)(?: out)?)|no (?:thanks|deal|sale)|(?:i'll |i will )?pass)\b`);
 // Said before a value, these take the requirement off without refusing it.
 const ALSO_FINE = /\b(?:not (?:only|just)|(?:(?:i|we|he|she|they|my (?:user|client|customer))\s+)?(?:don't|dont|do not|doesn't|doesnt|does not|wouldn't|would not) mind(?: (?:an?|some|the|having|wearing|if (?:it's|it is|they're)))*)\s+$/;
 const DOUBLE_NO = /\b(?:(?:any|every)(?:thing|one)?|all)\s+(?:but|except(?: for)?|other than|apart from|aside from|besides|that(?:'s| is|'s| are) not|not)\s+$/;
@@ -354,7 +354,7 @@ const SHRUG = new RegExp(String.raw`\b(?:${[
   String.raw`makes? no (?:odds|difference)|all (?:the same|one)(?: to)?|either way|one way or (?:the other|another)|neither here nor there`,
   String.raw`whatever|whichever|any(?:thing| ?one)?(?: at all)? (?:goes|is fine|is ok(?:ay)?|will do|works)|(?:be|to|with) anything|any old`,
   String.raw`(?:i'm|i am|we're|we are|he's|she's|they're|is|are|am|be) (?:open|flexible|easy|relaxed)|(?:open|flexible) (?:on|about|to)`,
-  String.raw`up to you|you (?:can |could |may )?(?:go ahead and |just )?(?:choose|pick|decide)|surprise me`,
+  String.raw`(?:up )?to (?:you|your (?:discretion|judge?ment|taste|choice))|you (?:can |could |may )?(?:go ahead and |just )?(?:choose|pick|decide)|surprise me`,
   String.raw`irrelevant|unimportant|immaterial|negotiable|unspecified|optional`,
   String.raw`(?:all|any|every)\b(?:\s+[a-z']+){1,3}?\s+(?:ok(?:ay)?|fine|welcome|good|acceptable)`,
 ].join('|')})\b`);
@@ -367,6 +367,8 @@ const FILLER = [
   /\b(?:for )?(?:men's|men)\b/g,
   // Greetings, thanks and the words around a request.
   /\bgood (?:day|morning|afternoon|evening)\b/g,
+  // KEEN makes shoes; "keen for" does not.
+  /\bkeen (?:for|to)\b/g,
   /\b(?:thanks|thank you|thx) (?:in advance|so much|very much|a lot|a bunch)\b|\bmany thanks\b|\bmuch (?:appreciated|obliged)\b/g,
   /\bin the market for\b|\bon the (?:lookout|look-out|look) for\b|\bpoint (?:me|us) (?:to|toward|towards|at)\b/g,
   /\b(?:products?|items?|listings?|options?|results?|anything|something) (?:matching|that match(?:es)?)\b|\bmatching (?:this|these|the following)\b/g,
@@ -418,7 +420,7 @@ const TALK = new Set(`user users client customer behalf request requests request
   got guys guy folks lot much lots only also too else sure absolutely definitely part being feature limit
   wanted prefer hope happy glad should may might could does did who into way other people idea question first come comes
   pass anything nothing everything fine nor many after before today tonight tomorrow always ever enough again
-  when now already still end ends next better seen right welcome forward bit
+  when now already still end ends next better seen right welcome forward bit guest guests sound sounds
   `.trim().split(/\s+/));
 function dropTalk(s, catalog) {
   const words = [...s.matchAll(/[a-z0-9][a-z0-9'-]*/g)].map((m) => ({ w: m[0], at: m.index, end: m.index + m[0].length }));
@@ -455,47 +457,19 @@ const CONTEXT = [
 // "Shoes for work" names a setting, "looking for work boots" names the boots.
 const ASKING = /\b(?:look|looking|filter|filtering|search|searching|shopping|hunting|ask|asked|asking)\s+$/;
 
-// What the request is about. "I'm stuck at the rink, could you look up rib
-// crewneck" leaves "rink" and "rib crewneck", and no title has all three. Words
-// no title carries together belong to different things, so only one run of
-// neighbours that some title does carry stays required: the longest of those
-// that open the request or follow "for", "find", "your", a colon and the like,
-// and the first of equals. The others may still lift a title that has them. A
-// request whose words do occur together, which is nearly every short one, is
-// left as it is.
-const ASKED_FOR = /^[\s,.;:!?—–-]*$|(?:\b(?:for|find|need|needs|want|wants|see|get|buy|order|like|seeking|choosing|up|after|namely|says?|your|next|new)|[,:;])\s+(?:(?:a|an|some|any|the|my|these|those|this|that)\s+)*$/;
-function beside(s, catalog, optional) {
-  const opt = new Set(optional);
-  const units = [...s.matchAll(/[a-z0-9][a-z0-9'-]*/g)].map((m) => {
-    const known = tokenize(m[0]).filter((t) => catalog.postings.has(t));
-    return { at: m.index, end: m.index + m[0].length, known, terms: known.filter((t) => !opt.has(t)) };
-  }).filter((u) => u.known.length);
-  const carried = (terms) => {
-    if (!terms.length) return catalog.N;
-    const [first, ...others] = [...new Set(terms)].map((t) => catalog.postings.get(t)).sort((a, b) => a.length - b.length);
-    return others.reduce((left, list) => { const has = new Set(list); return left.filter((i) => has.has(i)); }, first).length;
-  };
-  const all = units.flatMap((u) => u.terms);
-  if (all.length < 2 && units.length < 2 || carried(all)) return [];
-  let best = null;
-  for (let i = 0; i < units.length; i++) {
-    const asked = ASKED_FOR.test(s.slice(0, units[i].at)) ? 1 : 0;
-    for (let j = i; j < units.length; j++) {
-      if (j > i && /[,.;:!?()—–]/.test(s.slice(units[j - 1].end, units[j].at))) break;
-      const run = units.slice(i, j + 1);
-      const terms = run.flatMap((u) => u.terms);
-      if (!carried(terms)) break;
-      const own = new Set(terms).size;
-      const rank = [asked, own, new Set(run.flatMap((u) => u.known)).size - own];
-      const k = best ? rank.findIndex((x, n) => x !== best.rank[n]) : 0;
-      if (!best || (k !== -1 && rank[k] > best.rank[k])) best = { rank, terms: new Set(terms) };
-    }
-  }
-  return [...new Set(all)].filter((t) => !best.terms.has(t));
-}
+// Chat spelling and the noises of thinking aloud, put into plain words first so
+// that every rule below needs one spelling only.
+const PLAIN = [
+  [/,?\s*\b(?:u+m+|u+h+|e+r+m*|eh|h+m+|mm+)\b,?/g, ' '],
+  [/\bidc\b/g, "i don't care"], [/\bidm\b/g, "i don't mind"], [/\bnothin\b/g, 'nothing'], [/\banythin\b/g, 'anything'],
+  [/(?<![.\w])u(?![.\w])/g, 'you'], [/\bur\b/g, 'your'], [/\bpl[sz]\b/g, 'please'], [/\bthx\b/g, 'thanks'], [/\btho\b/g, 'though'],
+  [/\b(?:cuz|cos|coz)\b/g, 'because'], [/(?<=\s)'?bout\b/g, 'about'], [/\brly\b/g, 'really'], [/\bdefs?\b/g, 'definitely'],
+  [/\blookin\b/g, 'looking'], [/\btryna\b/g, 'trying to'], [/\bw\/o\b/g, 'without'], [/\bim\b/g, "i'm"], [/\bive\b/g, "i've"],
+];
 
 export function parseRequest(text, catalog) {
-  let s = ` ${(text || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\bw\/o\b/g, 'without').replace(/_/g, ' ')
+  const plain = PLAIN.reduce((t, [from, to]) => t.replace(from, to), (text || '').toLowerCase().replace(/[‘’]/g, "'"));
+  let s = ` ${plain.replace(/_/g, ' ')
     // "any color but black" refuses black and leaves the rest open
     .replace(/\bgo ahead and /g, '')
     .replace(/\b((?:any|every|all) (?:colou?rs?|materials?|fabrics?|styles?|fits?|closures?|kinds?|types?)) (?:but|besides) /g, '$1 except ').replace(/=(?=\S)/g, '= ').replace(/\s+/g, ' ')} `;
@@ -550,7 +524,12 @@ export function parseRequest(text, catalog) {
     const from = s.slice(0, at).search(LAST_CLAUSE);
     const rest = s.slice(end).search(/[,.;:!?—–]|\s(?:and|but|so|because|since|though|although)\s/);
     const to = rest === -1 ? s.length : end + rest;
-    const shrug = s.slice(from, to).match(SHRUG);
+    let shrug = s.slice(from, to).match(SHRUG);
+    if (!shrug && /^[\s,.;:!?—–]*(?:(?:and|so|oh|as|far|on|for|about|with|regarding|the|is|are|goes|concerned)[,\s]+)*$/.test(`${s.slice(from, at)} ${s.slice(end, to)} `)) {
+      const next = s.slice(to + 1).search(/[.;:!?—–]|,(?=[^,]*$)|$/);
+      const more = s.slice(from, to + 1 + next).match(SHRUG);
+      if (more) shrug = more;
+    }
     if (!shrug) continue;
     out.noPreference.push(facet);
     blank(Math.min(at, from + shrug.index), Math.max(end, from + shrug.index + shrug[0].length));
@@ -792,7 +771,6 @@ export function parseRequest(text, catalog) {
 
   for (const re of FILLER) s = s.replace(re, ' ');
   s = dropTalk(s, catalog);
-  out.optional.push(...beside(s, catalog, out.optional));
 
   for (const hint of hints) {
     s += ` ${hint}`;

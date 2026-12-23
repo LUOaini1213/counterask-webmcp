@@ -161,6 +161,13 @@ const CASES = [
   ["I've had bad luck with zippers, a jacket", { constraints: {}, exclude: { closure: ['zipper'] } }],
   ['a jacket, leather is not okay over $100', { constraints: {}, exclude: { material: ['leather'] }, budget: { min: 100, max: null } }],
 
+  // Chat spelling, and thinking aloud.
+  ["a hoodie, idc what color, pls, but nothin over $40", { noPreference: ['color'], budget: { min: null, max: 40 }, excludeTerms: [] }],
+  ['a hoodie, and the material, eh, is up to u', { noPreference: ['material'] }],
+  ['a hoodie, made in u.s.a', { constraints: { origin: ['made in usa'] }, noPreference: [] }],
+  ["a wallet, and if it says leather, just skip it, I'm not interested", { constraints: {}, exclude: { material: ['leather'] } }],
+  ['a hoodie. As far as the closure is concerned, he will be happy with anything you have', { noPreference: ['closure'] }],
+
   // Neither asked for nor refused.
   ["it doesn't have to be leather, just a brown belt", { constraints: { color: ['brown'] }, exclude: {} }],
   ['a belt, leather is not a must', { constraints: {}, exclude: {} }],
@@ -207,7 +214,7 @@ const CASES = [
   ['looking for summer shorts', { constraints: {}, has: ['shorts'], optional: ['breathable', 'lightweight', 'summer'] }],
   ['shoes for business', { constraints: {}, optional: ['business', 'formal', 'office'], has: ['shoes'] }],
   ['on behalf of my user, I would like to request a canvas wallet, thanks in advance', { constraints: { material: ['canvas'] }, has: ['wallet'], lacks: ['behalf', 'request', 'advance'] }],
-  ["good morning I'm stuck at the rink waiting for practice to be done so could you look up rib crewneck", { has: ['rib', 'crewneck'], lacks: ["i'm"] }],
+  ['keen for some keen hiking shoes, cheers', { has: ['keen', 'shoes'], constraints: { occasion: ['outdoor'] } }],
   ['members only jacket', { has: ['only', 'jacket'] }],
   ['life is good t-shirt', { has: ['good', 't-shirt'] }],
   ["men's leather belt", { constraints: { material: ['leather'] }, has: ['belt'], lacks: ["men's"] }],
