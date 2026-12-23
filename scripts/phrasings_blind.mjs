@@ -1,22 +1,25 @@
-// Phrasings for `agentbench.mjs --unseen`.
+// Phrasings written without sight of the parser.
 //
 // The two sets in agentbench.mjs were written next to the parser: the rules
 // that read the second set came in the same commits as the set itself. They
 // show that those rules hold. They do not show how the parser does on wording
-// its author did not think of, which is what this file is for.
+// its author did not think of, which is what the sets in this file are for.
 //
-// Written on 24 December 2026 by three separate language-model writers (Claude
-// Opus). Each saw only a description of the blanks, never this repository, the
-// parser or the other two sets, and wrote eight lines per slot in one voice: a
-// casual American shopper, a polite shopper in Asia who speaks English as a
-// second language, and an assistant passing on its user's request.
+// Each set comes from three separate language-model writers (Claude Opus),
+// 24 December 2026. A writer saw only a description of the blanks and a voice
+// to write in — never this repository, the parser or any other sentence — and
+// wrote eight lines per slot. Before the first run, lines that are already in
+// an earlier set, or twice in the same one, were dropped (case and punctuation
+// ignored). Nothing else was changed.
 //
-// Fixed before the first run: lines that repeat one of the first two sets, or
-// another line here, are dropped (case and punctuation ignored); nothing else
-// is changed; the parser is not touched. Once a rule is written because of a
-// line below, this set is no longer unseen and a new one is needed.
+// A set is worth something only once. Its first run is recorded in
+// results/history.json with the commit it was made on; after a rule has been
+// written because of one of its lines, it is a regression test like the others.
 
-export const WRITERS = {
+// First blind set. First run on the parser as it was: Hit@10 0.844, and 45% of
+// the refusals came back as requirements. The parser was then extended with
+// these lines in view, so its score today is not a score on unseen wording.
+const WRITERS_1 = {
   'casual': {
     FILLER: [
       (q) => `hey im looking for ${q}`,
@@ -160,6 +163,6 @@ export const WRITERS = {
   },
 };
 
-const all = Object.values(WRITERS);
-export const UNSEEN = Object.fromEntries(['FILLER', 'STATED', 'NEGATED', 'WAVED', 'BUDGET']
-  .map((slot) => [slot, all.flatMap((w) => w[slot])]));
+const merge = (writers) => Object.fromEntries(['FILLER', 'STATED', 'NEGATED', 'WAVED', 'BUDGET']
+  .map((slot) => [slot, Object.values(writers).flatMap((w) => w[slot])]));
+export const BLIND_1 = merge(WRITERS_1);

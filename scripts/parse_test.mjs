@@ -185,6 +185,10 @@ const CASES = [
   ['baseball cap 20 dollars', { budget: { min: 15, max: 25 }, has: ['baseball', 'cap'] }],
 
   // Words of the request that are no part of the product, and names that sound like them.
+  ["I'm looking for business shoes", { constraints: { occasion: ['formal'] }, has: ['shoes'] }],
+  ["I'm looking for work boots", { constraints: { occasion: ['outdoor'] }, has: ['work', 'boots'], optional: ['boot', 'work'] }],
+  ['looking for summer shorts', { constraints: {}, has: ['shorts'], optional: ['breathable', 'lightweight', 'summer'] }],
+  ['shoes for business', { constraints: {}, optional: ['business', 'formal', 'office'], has: ['shoes'] }],
   ['on behalf of my user, I would like to request a canvas wallet, thanks in advance', { constraints: { material: ['canvas'] }, has: ['wallet'], lacks: ['behalf', 'request', 'advance'] }],
   ['members only jacket', { has: ['only', 'jacket'] }],
   ['life is good t-shirt', { has: ['good', 't-shirt'] }],

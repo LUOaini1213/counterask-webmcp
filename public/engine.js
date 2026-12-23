@@ -415,6 +415,8 @@ const CONTEXT = [
   [/\bfor (?:travel|traveling|travelling|a trip|flights?)\b/g, 'travel'],
   [/\bfor (?:school|college|campus)\b/g, 'casual'],
 ];
+// "Shoes for work" names a setting, "looking for work boots" names the boots.
+const ASKING = /\b(?:look|looking|search|searching|shopping|hunting|ask|asked|asking)\s+$/;
 
 export function parseRequest(text, catalog) {
   let s = ` ${(text || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\bw\/o\b/g, 'without').replace(/_/g, ' ')
@@ -506,6 +508,8 @@ export function parseRequest(text, catalog) {
     let m;
     while ((m = re.exec(s))) {
       if (/\b(?:not|no|never|isn't|aren't|nothing)\s+$/.test(s.slice(0, m.index))) continue;
+      if (ASKING.test(s.slice(0, m.index))
+        && (/^for (?:work|business)$/.test(m[0]) || findForms(m[0], catalog.facetValues, catalog.facetForms).length)) continue;
       blank(m.index, m.index + m[0].length);
       if (!hints.includes(hint)) hints.push(hint);
     }
