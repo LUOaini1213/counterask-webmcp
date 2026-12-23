@@ -163,8 +163,9 @@ const WRITERS_1 = {
   },
 };
 
-// Second blind set, written after that extension by three new writers. Its
-// first run is the figure to quote for wording the parser has not met.
+// Second blind set, written after that extension by three new writers. First run:
+// Hit@10 0.894 (0.820 for the parser before the extension), 17% of the refusals
+// turned round. The parser was extended a second time with these lines in view.
 const WRITERS_2 = {
   'british': {
     FILLER: [
@@ -310,7 +311,157 @@ const WRITERS_2 = {
   },
 };
 
+// Third blind set, written after the second extension by three more writers. Its
+// first run is the figure to quote for wording the parser has not met.
+const WRITERS_3 = {
+  'teenager': {
+    FILLER: [
+      (q) => `hey im after ${q}, cheers`,
+      (q) => `yo do u guys have ${q}?`,
+      (q) => `heya can ya show me ${q} pls`,
+      (q) => `${q}, whatcha got?`,
+      (q) => `keen for ${q}, got any in stock?`,
+      (q) => `hi just wondering if yas sell ${q} thx`,
+      (q) => `tryna find ${q} atm, can u help`,
+      (q) => `chasing ${q} if u have any, ta`,
+    ],
+    STATED: [
+      (q, form) => `${q}, ${form} pls`,
+      (q, form) => `${q}, defs want ${form}`,
+      (q, form) => `${q}, the ${form} kind`,
+      (q, form) => `${q}, im set on ${form}`,
+      (q, form) => `${q}, rly need ${form}`,
+    ],
+    NEGATED: [
+      (q, form) => `${q} n i dont want ${form}`,
+      (q, form) => `${q}, ${form} is a no from me`,
+      (q, form) => `${q}, not keen on ${form}`,
+      (q, form) => `${q}, skip the ${form} ones`,
+      (q, form) => `${q}, wanna steer clear of ${form}`,
+    ],
+    WAVED: [
+      (q, word) => `${q}, not fussed bout the ${word}`,
+      (q, word) => `${q}, idc what ${word}`,
+      (q, word) => `${q}, ${word} is up to u`,
+      (q, word) => `${q}, dont mind what the ${word} is`,
+      (q, word) => `${q} n im not picky with the ${word}`,
+    ],
+    BUDGET: [
+      (q, lo, hi) => `${q}, ${hi} bucks tops`,
+      (q, lo, hi) => `${q}, cant spend more than $${hi}`,
+      (q, lo, hi) => `${q}, budget is $${lo} to $${hi}`,
+      (q, lo, hi) => `${q}, ive only got $${hi} to spend`,
+      (q, lo, hi) => `${q}, $${lo} min n $${hi} max`,
+      (q, lo, hi) => `${q}, nothin over $${hi}`,
+    ],
+  },
+  'concierge': {
+    FILLER: [
+      (q) => `Good afternoon, I am writing on behalf of one of our guests, who is looking for ${q}.`,
+      (q) => `Dear team, we have received a guest request for ${q}. Thank you in advance for your kind assistance.`,
+      (q) => `One of our guests has asked the concierge desk to help with the following: ${q}. We would be most grateful for your suggestions.`,
+      (q) => `Would you be so kind as to assist a guest of our hotel? The item in question is ${q}.`,
+      (q) => `Our guest would like to purchase ${q}. Could you please let us know what you have available?`,
+      (q) => `I am contacting you for a guest who is staying with us and is interested in ${q}, and we would appreciate your recommendations.`,
+      (q) => `I hope this message finds you well. We are assisting a guest in finding ${q}, and your expertise would be very welcome.`,
+      (q) => `Please allow me to ask what you can offer one of our guests in the way of ${q}.`,
+    ],
+    STATED: [
+      (q, form) => `${q}, and our guest has specifically requested ${form}`,
+      (q, form) => `${q}, with ${form} as an essential requirement`,
+      (q, form) => `${q}, and only ${form} will do for our guest`,
+      (q, form) => `${q}; kindly limit the selection to ${form}`,
+      (q, form) => `${q}. Our guest is looking for ${form} in particular`,
+      (q, form) => `${q}, and it is important to our guest to have ${form}`,
+      (q, form) => `${q}, and the guest insists on ${form}`,
+      (q, form) => `${q}, and what our guest would really like is ${form}`,
+    ],
+    NEGATED: [
+      (q, form) => `${q}, but please do not suggest ${form}`,
+      (q, form) => `${q}, though our guest would rather not have ${form}`,
+      (q, form) => `${q}, and our guest has asked us to avoid ${form}`,
+      (q, form) => `${q}; I am afraid our guest cannot accept ${form}`,
+      (q, form) => `${q}, and we would ask you to exclude ${form}`,
+      (q, form) => `${q}. Our guest has already said no to ${form}`,
+      (q, form) => `${q}. The guest does not want ${form}, so kindly bear this in mind`,
+      (q, form) => `${q}, but not ${form}, if you would be so kind`,
+    ],
+    WAVED: [
+      (q, word) => `${q}, and our guest has no preference regarding ${word}`,
+      (q, word) => `${q}, and it makes no difference to our guest which ${word} you choose`,
+      (q, word) => `${q}; any ${word} will be perfectly acceptable`,
+      (q, word) => `${q}, and we are happy to leave the ${word} to your discretion`,
+      (q, word) => `${q}. Our guest does not mind what the ${word} is`,
+      (q, word) => `${q}. As far as ${word} is concerned, our guest will be pleased with anything you offer`,
+      (q, word) => `${q}, and the ${word} does not matter to our guest`,
+    ],
+    BUDGET: [
+      (q, lo, hi) => `${q}, and the price should not exceed $${hi}`,
+      (q, lo, hi) => `${q}. The price should be between $${lo} and $${hi}`,
+      (q, lo, hi) => `${q}, and our guest is prepared to spend up to ${hi} dollars`,
+      (q, lo, hi) => `${q}; kindly keep the price at or below USD ${hi}`,
+      (q, lo, hi) => `${q}, and our guest wishes to spend at least $${lo} but no more than $${hi}`,
+      (q, lo, hi) => `${q}, and $${hi} is the most our guest would like to pay`,
+      (q, lo, hi) => `${q}. Our guest's budget runs from ${lo} to ${hi} US dollars`,
+      (q, lo, hi) => `${q}. Our guest has set a maximum price of $${hi}`,
+    ],
+  },
+  'thinking aloud': {
+    FILLER: [
+      (q) => `hey, um, okay, so I'm looking for, let me think, ${q}, yeah, that's it`,
+      (q) => `hi, can you, can you help me find something, it's, uh, ${q}`,
+      (q) => `so I've been putting this off all week, but I need, um, ${q}, can you see what you've got?`,
+      (q) => `alright, ${q}, uh, I think that's everything, yeah, show me what comes up`,
+      (q) => `okay, is this thing listening? good, so I wanna buy, um, ${q}, please and thanks`,
+      (q) => `you know what, I finally, I finally gotta replace mine, so, ${q}, go ahead and pull up what you have`,
+      (q) => `let me see, what was I gonna get, oh right, ${q}, could you look that up for me?`,
+      (q) => `${q}, sorry, the TV's on in here, anyway, yeah, search for that please`,
+    ],
+    STATED: [
+      (q, form) => `${q}, and, uh, I want, I definitely want ${form}`,
+      (q, form) => `${q}, and I gotta go with ${form} on this one, it's a must`,
+      (q, form) => `so first off, I want ${form}, that's important, and we're talking, uh, ${q}`,
+      (q, form) => `${q}, and let's do ${form}, yeah, that sounds right`,
+      (q, form) => `${q}, and when you're looking, um, make sure it says ${form}, please`,
+      (q, form) => `I'm, I'm really set on ${form} this time, so, ${q}`,
+      (q, form) => `${q}, and what else, oh yeah, ${form}, I need that for sure`,
+      (q, form) => `${q}, and what I'm really after is ${form}, just so you know`,
+    ],
+    NEGATED: [
+      (q, form) => `${q}, but, um, I don't want ${form}, it's just not my thing`,
+      (q, form) => `${q}, and no ${form}, please, I've, uh, I've had bad luck with that`,
+      (q, form) => `okay, so not ${form}, I'm, yeah, I'm done with that, but I do need, uh, ${q}`,
+      (q, form) => `${q}, and can you, can you steer clear of ${form}, thanks`,
+      (q, form) => `${q}, and if it says ${form}, just skip it, I'm not interested`,
+      (q, form) => `${q}, and honestly anything but ${form}, I can't, I can't do that again`,
+      (q, form) => `hard pass on ${form}, learned my lesson there, so what I need is, um, ${q}`,
+      (q, form) => `${q}, oh, and leave out ${form}, I'm, I'm really not into that`,
+    ],
+    WAVED: [
+      (q, word) => `${q}, and the ${word}, eh, doesn't matter to me`,
+      (q, word) => `${q}, and I'm not, I'm not picky about the ${word}, so, yeah`,
+      (q, word) => `${q}, and honestly I don't care about the ${word}, any kind is fine`,
+      (q, word) => `whatever ${word} is fine by me, I just, I just need, um, ${q}`,
+      (q, word) => `${q}, and ${word}-wise, um, I'm good with anything`,
+      (q, word) => `${q}, oh, and on the ${word}, you pick, I've got no preference`,
+      (q, word) => `don't worry about the ${word}, it's, it's all the same to me, so, ${q}`,
+      (q, word) => `${q}, and any ${word} will do, I haven't, I haven't even thought about that`,
+    ],
+    BUDGET: [
+      (q, lo, hi) => `${q}, and, uh, ${hi} dollars or less, that's, that's my limit`,
+      (q, lo, hi) => `${q}, and for the price, hmm, anything between ${lo} and ${hi} dollars works`,
+      (q, lo, hi) => `okay, so I can spend up to $${hi}, that's all I've got for this, so, ${q}`,
+      (q, lo, hi) => `${q}, and please don't show me anything over $${hi}, I'll just, I'll just get tempted`,
+      (q, lo, hi) => `${q}, and it should cost at least $${lo}, 'cause anything less never lasts on me, but no more than $${hi}`,
+      (q, lo, hi) => `${q}, keep it under ${hi} dollars though, I just, I just paid rent`,
+      (q, lo, hi) => `my price range is, uh, $${lo} to $${hi}, I'm sticking to that, and what I want is, um, ${q}`,
+      (q, lo, hi) => `${q}, and, what's my budget, okay, ${hi} bucks max`,
+    ],
+  },
+};
+
 const merge = (writers) => Object.fromEntries(['FILLER', 'STATED', 'NEGATED', 'WAVED', 'BUDGET']
   .map((slot) => [slot, Object.values(writers).flatMap((w) => w[slot])]));
 export const BLIND_1 = merge(WRITERS_1);
 export const BLIND_2 = merge(WRITERS_2);
+export const BLIND_3 = merge(WRITERS_3);
