@@ -153,6 +153,14 @@ const CASES = [
   ['no pockets, no deal, cargo shorts', { constraints: { pocket: ['with pockets'] }, exclude: {} }],
   ['not laces and anything but suede, boots', { constraints: {}, exclude: { closure: ['lace-up'], material: ['suede'] } }],
 
+  // Idioms, and a refusal that must stop where it ends.
+  ['if it is not too much trouble: leather belt', { constraints: { material: ['leather'] }, exclude: {}, excludeTerms: [], has: ['belt'] }],
+  ['a wallet, but I must draw the line at leather', { constraints: {}, exclude: { material: ['leather'] } }],
+  ['a wallet, leather not being my cup of tea', { constraints: {}, exclude: { material: ['leather'] } }],
+  ["we had the velcro kind before and it just wasn't for us so not that again please, a wallet", { constraints: {}, exclude: { closure: ['hook and loop'] } }],
+  ["I've had bad luck with zippers, a jacket", { constraints: {}, exclude: { closure: ['zipper'] } }],
+  ['a jacket, leather is not okay over $100', { constraints: {}, exclude: { material: ['leather'] }, budget: { min: 100, max: null } }],
+
   // Neither asked for nor refused.
   ["it doesn't have to be leather, just a brown belt", { constraints: { color: ['brown'] }, exclude: {} }],
   ['a belt, leather is not a must', { constraints: {}, exclude: {} }],
@@ -168,6 +176,12 @@ const CASES = [
   ['a hoodie, and my user has no particular closure in mind', { noPreference: ['closure'], exclude: {}, excludeTerms: [] }],
   ["a hoodie, I'll leave the color up to you", { noPreference: ['color'] }],
   ['running shoes, color any, not black', { noPreference: ['color'], exclude: { color: ['black'] } }],
+  ["a hoodie and I shan't lose any sleep over the sleeve", { noPreference: ['sleeve'], constraints: {} }],
+  ['a hoodie, and the pocket is all the same to me', { noPreference: ['pocket'], constraints: {} }],
+  ['a hoodie, all material options ok', { noPreference: ['material'] }],
+  ["a shirt, I don't care about the brand, short sleeve", { noPreference: [], constraints: { sleeve: ['short sleeve'] } }],
+  ['easy care shirt', { noPreference: [] }],
+  ['flexible sole running shoes', { noPreference: [] }],
   ['shorts with pockets relaxed fit', { noPreference: [], constraints: { pocket: ['with pockets'], fit: ['relaxed fit'] } }],
 
   // A limit is a limit, however it is put.
@@ -178,6 +192,9 @@ const CASES = [
   ['a belt, please do not exceed USD 26', { budget: { min: null, max: 26 } }],
   ['a belt, with $14 as the lowest acceptable price and $26 as the highest', { budget: { min: 14, max: 26 } }],
   ['a belt, $26 is my limit', { budget: { min: null, max: 26 } }],
+  ['a belt, for 26 dollars at the outside', { budget: { min: null, max: 26 } }],
+  ['a belt, and I would not wish to part with more than 26 dollars', { budget: { min: null, max: 26 }, exclude: {}, excludeTerms: [] }],
+  ['no logo, a belt over $30', { budget: { min: 30, max: null }, excludeTerms: ['logo'] }],
   ['hoodie 50$ max', { budget: { min: null, max: 50 }, has: ['hoodie'] }],
   ['hoodie < $50', { budget: { min: null, max: 50 } }],
   ['max_price=50, leather belt, exclude=suede', { budget: { min: null, max: 50 }, constraints: { material: ['leather'] }, exclude: { material: ['suede'] } }],
@@ -190,6 +207,7 @@ const CASES = [
   ['looking for summer shorts', { constraints: {}, has: ['shorts'], optional: ['breathable', 'lightweight', 'summer'] }],
   ['shoes for business', { constraints: {}, optional: ['business', 'formal', 'office'], has: ['shoes'] }],
   ['on behalf of my user, I would like to request a canvas wallet, thanks in advance', { constraints: { material: ['canvas'] }, has: ['wallet'], lacks: ['behalf', 'request', 'advance'] }],
+  ["good morning I'm stuck at the rink waiting for practice to be done so could you look up rib crewneck", { has: ['rib', 'crewneck'], lacks: ["i'm"] }],
   ['members only jacket', { has: ['only', 'jacket'] }],
   ['life is good t-shirt', { has: ['good', 't-shirt'] }],
   ["men's leather belt", { constraints: { material: ['leather'] }, has: ['belt'], lacks: ["men's"] }],

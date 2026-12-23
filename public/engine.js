@@ -161,20 +161,27 @@ const BUDGET_RULES = [
   // must not be claimed by the later "under" rule and become a ceiling.
   [String.raw`\b${REFUSED}\s+(?:more than|over|above|beyond|past|higher than|greater than|dearer than|pricier than|in excess of|exceed(?:s|ing)?)\s+${MONEY}`, (a) => ({ min: null, max: amount(a) })],
   [String.raw`\b${REFUSED}\s+(?:less than|under|below|lower than|cheaper than)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
-  [String.raw`\b(?:under|below|less than|cheaper than|lower than|south of)(?:\s+or\s+equal\s+to)?\s+${MONEY}`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`\b(?:under|below|less than|cheaper than|lower than|south of)(?:\s+or\s+equal\s+to)?\s+${MONEY}`, (a) => ({ min: null, max: amount(a) }), 'turns'],
   [String.raw`${MONEY}\s*(?:is|'s) as (?:much|high|far) as\b(?:\s+(?:i|we|he|she|they|my (?:user|client|customer))(?:'ll|'d| can| will| would| want to)?(?:\s+(?:go|spend|pay))?)?`, (a) => ({ min: null, max: amount(a) })],
-  [String.raw`\b(?:up to|at (?:the )?(?:very |absolute )?most|within|capped at|(?:go |pay |spend )?as (?:much|high|far) as|stretch(?:ing)? to|keep (?:it|this|that|the price) to|budget(?:\s+(?:is|of|at))?\s?[:=]?|${LIMIT}(?:\s+(?:is|of|at|being))?\s?[:=]?)\s+(?:only\s+)?${MONEY}`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`${MONEY}\s*(?:,\s*|and\s+)?(?:not a (?:cent|penny|dollar|dime) more|(?:and )?no(?:thing)? more)\b`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`${MONEY}\s*(?:is|'s) all\s+(?:i|we|he|she|they|my (?:user|client|customer))\b(?:'ve got| have| has| can(?: spend| pay)?| want to spend)?`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`\b(?:up to|at (?:the )?(?:very |absolute )?most|within|capped at|topp?(?:ing|s)? out at|(?:go |pay |spend )?as (?:much|high|far) as|stretch(?:ing)? to|keep (?:it|this|that|the price) to|budget(?:'s|\s+(?:is|of|at))?\s?[:=]?|${LIMIT}(?:\s+(?:is|of|at|being))?\s?[:=]?)\s+(?:only\s+)?${MONEY}`, (a) => ({ min: null, max: amount(a) })],
   [String.raw`(?:<=?|≤|\bsub[- ]?)\s?${MONEY}`, (a) => ({ min: null, max: amount(a) })],
   [String.raw`(?:>=?|≥)\s?${MONEY}`, (a) => ({ min: amount(a), max: null })],
-  [String.raw`\b(?:over|above|more than|at least|${FLOOR}(?:\s+(?:is|of|at|being))?\s?[:=]?|starting (?:at|from)|upwards of|north of)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
+  [String.raw`\b(?:over|above|more than|beyond|past|higher than|exceed(?:s|ing)?)\s+${MONEY}`, (a) => ({ min: amount(a), max: null }), 'turns'],
+  [String.raw`\b(?:at (?:the )?(?:very )?least|${FLOOR}(?:\s+(?:is|of|at|being))?\s?[:=]?|starting (?:at|from)|upwards of|north of)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
   [String.raw`\b(?:have|got)\s+${MONEY}\s+to spend\b`, (a) => ({ min: null, max: amount(a) })],
   [String.raw`${MONEY}\s+to spend\b`, (a) => ({ min: null, max: amount(a) })],
   [String.raw`\b(?:have|got|spend|spending|pay|paying)\s+(?:only |just |about |around |up to )*${MARKED}`, (a, b) => ({ min: null, max: amount(a ?? b) })],
   [String.raw`\b(?:around|about|approximately|roughly|close to|near)\s+${MONEY}`, (a) => near(amount(a))],
-  [String.raw`${MONEY}\s+(?:(?:or|and) (?:less|under|below|cheaper|lower)|max|maximum|tops|at (?:the )?(?:very |absolute )?most|budget|limit|ceiling)\b`, (a) => ({ min: null, max: amount(a) })],
-  [String.raw`${MONEY}\s+(?:(?:or|and) (?:more|above|over|higher|up)|min|minimum|at least)\b`, (a) => ({ min: amount(a), max: null })],
+  [String.raw`${MONEY}\s+(?:(?:or|and) (?:less|under|below|cheaper|lower)|max|maximum|tops|at (?:the )?(?:very |absolute )?(?:most|outside)|budget|limit|ceiling)\b`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`${MONEY}\s+(?:(?:or|and) (?:more|above|over|higher|up)|min|minimum|at (?:the )?(?:very )?least)\b`, (a) => ({ min: amount(a), max: null })],
   [String.raw`${MARKED}`, (a, b) => near(amount(a ?? b))],
-].map(([re, fn]) => [new RegExp(re), fn]);
+].map(([re, fn, turns]) => [new RegExp(re), fn, turns]);
+
+const NO_WORD = new RegExp(String.raw`\b(?:${CANNOT}|shan't|not|no|nothing|never|none|without)\b`, 'g');
+// Where the clause that ends the text begins.
+const LAST_CLAUSE = /(?:(?:^|[,.;:!?—–]|\s(?:and|but|so|because|since|though|although)(?=\s))(?!.*(?:[,.;:!?—–]|\s(?:and|but|so|because|since|though|although)\s)))/;
 
 const SORT_RULES = [
   [/\b(?:cheapest|lowest price|least expensive|cheap(?:er)?|inexpensive|affordable|budget[- ]friendly|on a budget|low[- ]cost)\b/, 'price_asc'],
@@ -193,16 +200,21 @@ const NEG_CUE = new RegExp(String.raw`\b(?:${[
   String.raw`not (?:really |very |too |that )?(?:a (?:big |huge )?fan of|fond of|keen on|into|interested in|looking for|after|open to|(?:okay|ok|happy|comfortable) with)`,
   String.raw`(?:do|does|did|would|will|can|could)(?:n't|nt| not) (?:really |even )?(?:want|need|like|love|enjoy|care for|fancy|wear|use|accept|take|buy|go for|stand|tolerate)(?: to (?:see|have|get|wear|buy))?`,
   String.raw`(?:cannot|can't|cant|won't|wont) (?:wear|use|accept|take|buy|go for|stand|tolerate|do)`,
-  String.raw`(?:don't|dont|do not) (?:show|give|send|offer|bring|get|pick|find|recommend|suggest|include|add|list)(?: (?:me|us|him|her|them))?`,
+  String.raw`(?:don't|dont|do not) (?:make it|do|show|give|send|offer|bring|get|pick|find|recommend|suggest|include|add|list)(?: (?:me|us|him|her|them))?`,
   String.raw`(?<!\b(?:i|we) )(?:don't|dont|do not) (?:have|come with|come in|contain|include|feature|use)`,
   String.raw`(?:does|is|are|should|must|can|would)(?:n't|nt| not) (?:have|come with|come in|be|contain|include|feature|use|need)`,
   String.raw`cannot (?:have|be|contain|include|come with)`,
   String.raw`(?:(?:i'll|i will|i'd|i would|gonna|going to|will|would|hard|easy|big|a) )+pass on`,
   String.raw`(?:hard|big|firm|strict|absolute) no (?:on|to|for)`,
+  String.raw`no (?:time|use|room|love|patience|interest|desire) (?:for|in)|draw(?:s|ing)? the line at|(?:put|turned) off by|gone off|(?:i'm|i am|he's|she's|we're|is|are) (?:dead |totally |firmly |strongly )?against`,
+  String.raw`(?:not|never)(?: been)?(?: really| much)? (?:one for|big on|sold on|struck on|mad (?:about|on|keen on)|crazy about|wild about|partial to)`,
+  String.raw`(?:had|have|has|having) (?:(?:an?|some|such|nothing but|so much|too much|only) )*(?:(?:bad|awful|terrible|poor) )*(?:experiences?|luck|trouble|problems?|issues?|bother|grief) with`,
+  String.raw`(?:would|will|could|can)(?:n't|nt| not) (?:touch|entertain|abide|bear|go near|be (?:seen|caught) dead in|be doing with|deal with)|cannot (?:touch|entertain|abide|bear|go near|be doing with|deal with)`,
+  String.raw`(?:the )?last thing (?:i|we|he|she|they|my (?:user|client|customer)) (?:wants?|needs?)(?: is)?`,
   String.raw`(?:filter|filtering|rule|ruling|screen|screening|leave|leaving|weed|keep|keeping) out(?: the)?`,
   String.raw`(?:steer|steering|stay|staying|keep|keeping) (?:well )?(?:clear|away) (?:of|from)`,
   String.raw`(?:can't|cant|cannot) stand|(?:allergic|averse|opposed) to|(?:sick|tired) of|free (?:of|from)|(?:apart|aside) from`,
-  String.raw`anything but|other than|rather than|instead of|(?:skip|hold|lose|ditch|drop) the|skip|(?:fed up|done|finished) with|had enough of`,
+  String.raw`anything but|other than|rather than|instead of|(?:skip|hold|lose|ditch|drop) the|skip|fed up with|(?:i'm|i am|we're|he's|she's) (?:(?:so|totally|just|quite) )*(?:done|finished) with|had enough of`,
   String.raw`exclude[sd]?|excluding|omit(?:s|ting)?|refuse[sd]?(?: to (?:wear|buy|use|accept|have))?|dislikes?|hates?|except(?:ing)?(?: for)?|avoid(?:s|ing)?`,
   String.raw`not|no|without|nothing|neither|never|minus|sans|isn't|aren't|isnt|arent`,
 ].join('|')})\b`, 'g');
@@ -223,8 +235,9 @@ const NEG_AFTER = new RegExp(String.raw`^${NAMED}(?:${[
   String.raw`\s+(?:won't|wont)\s+(?:work|do|suit)`,
   String.raw`\s*(?:is|are)(?:n't|nt| not)\s+(?:going to|gonna)\s+(?:work|do|happen)`,
   String.raw`\s*(?:is|are)(?:n't|nt| not)(?=\s*(?:[,.;:!?—–]|$))`,
+  String.raw`\s+(?:drives?|drove) (?:me|him|her|us) (?:nuts|mad|crazy|insane|up the wall)|\s+(?:brings?|brought) (?:me|him) out in|\s+(?:does|do)(?:n't|nt| not) agree with|\s+(?:is|are|would be) (?:the last thing|an? (?:turn-?off|nightmare|pain|nuisance))`,
   String.raw`\s+need not apply|\s+(?:irritates?|bothers?)\b|\s+makes? (?:me|him|my skin) (?:itch|sweat)|\s+gives? (?:me|him) (?:a rash|hives)`,
-  String.raw`\s+(?:(?:has|have|to|must|should) (?:been|be)\s+)?(?:(?:ruled|left|filtered|screened|taken) out|excluded|omitted|avoided|not ${WELCOME}|off the table|off[- ]limits|unacceptable|unwanted|forbidden)`,
+  String.raw`\s+(?:(?:has|have|to|must|should) (?:been|be)\s+)?(?:(?:ruled|left|filtered|screened|taken) out|excluded|omitted|avoided|not (?:being )?${SOFTLY}${WELCOME}|off the table|off[- ]limits|unacceptable|unwanted|forbidden)`,
   String.raw`\s*[,?!:=—–-]?\s*(?:(?:no thanks|no thank you|no way|hard pass(?! on))\b|(?:nope|nah|please no|no)(?=\s*(?:[,.;:!?—–]|$)))`,
 ].join('|')})(?:\s+(?:for|with|to|by)\s+(?:me|us|him|her|them|my (?:user|client|customer)))?(?:\s+(?:entirely|completely|altogether|at all|either|please|thanks|though))*(?![a-z])`);
 // "It doesn't have to be leather", "leather is not a must", "I don't care if it
@@ -240,6 +253,9 @@ const NOT_A_MUST = new RegExp(String.raw`^${NAMED}\s*(?:(?:is|are|would be)(?:n'
 const VALUE_FREE = /^[- ]free(?![a-z-])(?!\s+(?:size|shipping|returns?|delivery|gift))/;
 // "anything but leather is a no", "nothing but leather": two refusals that
 // add up to a requirement.
+// "We had the velcro kind before and it just wasn't for us, so not that again."
+const TRIED = /\b(?:i|we|he|she|they)(?:'ve|'d| have| had)? (?:had|tried|bought|owned|worn|wore)(?: (?:the|an?|some|those))?\s+$/;
+const NOT_AGAIN = new RegExp(String.raw`^${NAMED}[^.;:!?—–]{0,60}?\b(?:(?:it|they|that|those)\s+(?:(?:just|really|simply)\s+)*(?:was|were|did|is|are|does|do)(?:n't|nt| not)\s+(?:for|work|suit|last|hold)|not (?:that|those|it|this|them)? ?again|never again)\b(?:[^,.;:!?—–]*\bagain)?`);
 const DOUBLE_REFUSAL = new RegExp(String.raw`\b(?:${CANNOT}|not|never|nothing|without)(?:\s+(?:to|want|accept|wear|take|buy|show|give|send|offer|bring|recommend|suggest|consider|see|settle|go|look|looking|interested|open|for|in|with|at|be|have|need|like|me|us|him|her|them|it|really|even|ever|i|do|get|use|into|after))*\s+(?:anything|something|any(?: \w+)?|ones?)\s+(?:but|else than|other than|except(?: for)?|besides|apart from|aside from|(?:that|which)(?:(?:'s| is) not| isn't| aren't| are not)|without)\s+$|\b(?:can't|cant|cannot|won't|wont|couldn't) (?:do|go|live|manage|be) without\s+$`);
 // "Leave leather out of it", "if it is leather, I'm not interested".
 const TAKE_OUT = /\b(?:leave|leaving|keep|keeping|count|counting|rule|ruling|filter|filtering|screen|screening|cross|crossing|take|taking|strike)(?: (?:the|any|all))?\s+$/;
@@ -329,6 +345,22 @@ const NOPREF = [
   String.raw`\b${WHO}(?:(?:happy|fine|okay|ok|good|cool|open|comfortable) (?:with|to) )?(?:any|whatever) WORD\b(?! of\b)`,
 ].map((re) => new RegExp(re.replace('WORD', WORD), 'g'));
 
+// A facet word and a shrug in one clause: "I shan't lose any sleep over the
+// sleeve", "all material options ok". The patterns above take the usual wording
+// exactly; this takes the rest, unless the word is part of a value ("short
+// sleeve"). "Kind" and "type" are left out: they turn up in any sentence.
+const SHRUG = new RegExp(String.raw`\b(?:${[
+  String.raw`(?:${CANNOT}|shan't|haven't|hasn't|have not|has not|not|no|never)\b(?:\s+[a-z']+){0,4}?\s+(?:matters?|care|mind|bother(?:ed)?|fuss(?:ed|y)?|picky|particular|important|concern(?:ed)?|worr(?:y|ied)|preferences?|sleep|difference|odds|thought|considered|filter|limit|restrict|narrow|sort|relevant|strict|choosy|opinions?)`,
+  String.raw`makes? no (?:odds|difference)|all (?:the same|one)(?: to)?|either way|one way or (?:the other|another)|neither here nor there`,
+  String.raw`whatever|whichever|any(?:thing| ?one)?(?: at all)? (?:goes|is fine|is ok(?:ay)?|will do|works)|(?:be|to|with) anything|any old`,
+  String.raw`(?:i'm|i am|we're|we are|he's|she's|they're|is|are|am|be) (?:open|flexible|easy|relaxed)|(?:open|flexible) (?:on|about|to)`,
+  String.raw`up to you|you (?:can |could |may )?(?:go ahead and |just )?(?:choose|pick|decide)|surprise me`,
+  String.raw`irrelevant|unimportant|immaterial|negotiable|unspecified|optional`,
+  String.raw`(?:all|any|every)\b(?:\s+[a-z']+){1,3}?\s+(?:ok(?:ay)?|fine|welcome|good|acceptable)`,
+].join('|')})\b`);
+const LOOSE_WORDS = FACET_WORD.filter(([w]) => !['kind', 'type'].includes(w));
+const LOOSE = new RegExp(String.raw`\b(${LOOSE_WORDS.map(([w]) => escapeRe(w)).join('|')})\b`, 'g');
+
 const FILLER = [
   // Everything here is menswear. "Men's" was required of the title and left
   // out every product whose title says "Mens".
@@ -352,6 +384,9 @@ const FILLER = [
   /\b(?:special|specific|particular) (?:request|requirement|preference|need)s?\b/g,
   /\b(?:that |which |anything that |whatever )?(?:would |will |should )?works? (?:for|with) (?:me|us|him|her|them|my (?:user|client|customer))\b/g,
   /\bprice range\b/g,
+  /\bfilter(?:ed|ing)? (?:for|by|on|to)\b|\bcheck (?:the |your )?(?:catalog(?:ue)?|store|shop|stock|inventory|shelves|range)\b/g,
+  /\b(?:return|list|show|display) (?:(?:all|the|your|only|matching) )*(?:match(?:es)?|results?|options?|products?|items?)\b/g,
+  /\bin the (?:description|title|listing|details|specs?)\b|\b(?:an? )?(?:absolute |definite )?must(?:[- ]have)?\b/g,
   /\b(?:as|it's|it is|this is|for) (?:an? )?(?:(?:birthday|christmas|anniversary|graduation|wedding) )?(?:gift|present)s?\b/g,
   /\bfor (?:dad|father|grandpa|hubby|him|himself|myself|me|us)\b/g,
   // "I don't care about the brand": whatever the noun, the phrase is not a
@@ -382,7 +417,8 @@ const TALK = new Set(`user users client customer behalf request requests request
   dear greetings afternoon sorry trouble excuse order buying purchase offer choose pick take give keep use
   got guys guy folks lot much lots only also too else sure absolutely definitely part being feature limit
   wanted prefer hope happy glad should may might could does did who into way other people idea question first come comes
-  pass anything nothing everything fine nor many after before
+  pass anything nothing everything fine nor many after before today tonight tomorrow always ever enough again
+  when now already still end ends next better seen right welcome forward bit
   `.trim().split(/\s+/));
 function dropTalk(s, catalog) {
   const words = [...s.matchAll(/[a-z0-9][a-z0-9'-]*/g)].map((m) => ({ w: m[0], at: m.index, end: m.index + m[0].length }));
@@ -393,7 +429,8 @@ function dropTalk(s, catalog) {
     const pair = new RegExp(`(?:^|[^a-z0-9])${escapeRe(a.w)}[^a-z0-9]{1,3}${escapeRe(b.w)}(?:[^a-z0-9]|$)`, 'i');
     return y.some((i) => both.has(i) && pair.test(catalog.items[i].t));
   };
-  let out = s;
+  // "It's", "I'll", "don't": split at the apostrophe they looked like words of a title.
+  let out = s.replace(/\b(?:(?:i|it|he|she|we|you|they|that|there|here|what|who|where|how|let)'(?:s|ll|d|re|ve|m)|(?:do|does|did|is|are|was|were|have|has|had|would|could|should|must|need|ca|wo|sha)n't)\b/g, (m) => ' '.repeat(m.length));
   words.forEach((x, i) => {
     if (!TALK.has(x.w) || inTitles(words[i - 1], x) || inTitles(x, words[i + 1])) return;
     out = `${out.slice(0, x.at)}${' '.repeat(x.w.length)}${out.slice(x.end)}`;
@@ -416,11 +453,51 @@ const CONTEXT = [
   [/\bfor (?:school|college|campus)\b/g, 'casual'],
 ];
 // "Shoes for work" names a setting, "looking for work boots" names the boots.
-const ASKING = /\b(?:look|looking|search|searching|shopping|hunting|ask|asked|asking)\s+$/;
+const ASKING = /\b(?:look|looking|filter|filtering|search|searching|shopping|hunting|ask|asked|asking)\s+$/;
+
+// What the request is about. "I'm stuck at the rink, could you look up rib
+// crewneck" leaves "rink" and "rib crewneck", and no title has all three. Words
+// no title carries together belong to different things, so only one run of
+// neighbours that some title does carry stays required: the longest of those
+// that open the request or follow "for", "find", "your", a colon and the like,
+// and the first of equals. The others may still lift a title that has them. A
+// request whose words do occur together, which is nearly every short one, is
+// left as it is.
+const ASKED_FOR = /^[\s,.;:!?—–-]*$|(?:\b(?:for|find|need|needs|want|wants|see|get|buy|order|like|seeking|choosing|up|after|namely|says?|your|next|new)|[,:;])\s+(?:(?:a|an|some|any|the|my|these|those|this|that)\s+)*$/;
+function beside(s, catalog, optional) {
+  const opt = new Set(optional);
+  const units = [...s.matchAll(/[a-z0-9][a-z0-9'-]*/g)].map((m) => {
+    const known = tokenize(m[0]).filter((t) => catalog.postings.has(t));
+    return { at: m.index, end: m.index + m[0].length, known, terms: known.filter((t) => !opt.has(t)) };
+  }).filter((u) => u.known.length);
+  const carried = (terms) => {
+    if (!terms.length) return catalog.N;
+    const [first, ...others] = [...new Set(terms)].map((t) => catalog.postings.get(t)).sort((a, b) => a.length - b.length);
+    return others.reduce((left, list) => { const has = new Set(list); return left.filter((i) => has.has(i)); }, first).length;
+  };
+  const all = units.flatMap((u) => u.terms);
+  if (all.length < 2 && units.length < 2 || carried(all)) return [];
+  let best = null;
+  for (let i = 0; i < units.length; i++) {
+    const asked = ASKED_FOR.test(s.slice(0, units[i].at)) ? 1 : 0;
+    for (let j = i; j < units.length; j++) {
+      if (j > i && /[,.;:!?()—–]/.test(s.slice(units[j - 1].end, units[j].at))) break;
+      const run = units.slice(i, j + 1);
+      const terms = run.flatMap((u) => u.terms);
+      if (!carried(terms)) break;
+      const own = new Set(terms).size;
+      const rank = [asked, own, new Set(run.flatMap((u) => u.known)).size - own];
+      const k = best ? rank.findIndex((x, n) => x !== best.rank[n]) : 0;
+      if (!best || (k !== -1 && rank[k] > best.rank[k])) best = { rank, terms: new Set(terms) };
+    }
+  }
+  return [...new Set(all)].filter((t) => !best.terms.has(t));
+}
 
 export function parseRequest(text, catalog) {
   let s = ` ${(text || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\bw\/o\b/g, 'without').replace(/_/g, ' ')
     // "any color but black" refuses black and leaves the rest open
+    .replace(/\bgo ahead and /g, '')
     .replace(/\b((?:any|every|all) (?:colou?rs?|materials?|fabrics?|styles?|fits?|closures?|kinds?|types?)) (?:but|besides) /g, '$1 except ').replace(/=(?=\S)/g, '= ').replace(/\s+/g, ' ')} `;
   const out = {
     constraints: {}, exclude: {}, excludeTerms: [], budget: null, sort: 'relevance',
@@ -445,8 +522,9 @@ export function parseRequest(text, catalog) {
     s = `${s.slice(0, at)}${' '.repeat(end - at)}${s.slice(end)}`;
   };
 
-  // "Hunting for a belt" is not a hunting belt.
+  // "Hunting for a belt" is not a hunting belt, and politeness refuses nothing.
   pass = 'request';
+  for (const m of [...s.matchAll(/\bif (?:it is|it's|that is|that's) not (?:too much |a |any )?(?:trouble|bother|problem|hassle|imposition)(?: for you)?\b|\bif you (?:don't|do not|wouldn't|would not) mind\b|\bif you please\b|\bno (?:rush|hurry|worries|trouble|bother|problem(?! with))\b/g)]) blank(m.index, m.index + m[0].length);
   for (const m of [...s.matchAll(/(?<=^\s*|[,.;:!?]\s*|\b(?:i'm|i am|we're|we are|he's|she's|is|are|been|still|just|also)\s)hunting (?:around )?for\b|\bon the hunt for\b/g)]) blank(m.index, m.index + m[0].length);
 
   // What the person waved through, before anything else can read the words.
@@ -462,18 +540,52 @@ export function parseRequest(text, catalog) {
     }
   }
 
+  const values = findForms(s, catalog.facetValues, catalog.facetForms).filter((h) => h.facet !== 'pocket');
+  for (const m of [...s.matchAll(LOOSE)]) {
+    const [at, end] = [m.index, m.index + m[0].length];
+    const facet = LOOSE_WORDS.find(([w]) => w === m[1])[1];
+    if (out.noPreference.includes(facet) || s.slice(at, end) !== m[0] || values.some((h) => at < h.end && h.at < end)) continue;
+    // "I don't care what pocket": here "care" is the verb.
+    if (m[1] === 'care' && /(?:n't|nt|not|never|really)\s+$/.test(s.slice(0, at))) continue;
+    const from = s.slice(0, at).search(LAST_CLAUSE);
+    const rest = s.slice(end).search(/[,.;:!?—–]|\s(?:and|but|so|because|since|though|although)\s/);
+    const to = rest === -1 ? s.length : end + rest;
+    const shrug = s.slice(from, to).match(SHRUG);
+    if (!shrug) continue;
+    out.noPreference.push(facet);
+    blank(Math.min(at, from + shrug.index), Math.max(end, from + shrug.index + shrug[0].length));
+  }
+
   pass = 'budget';
   // Budget first: "not over $50" is a ceiling, not a refusal.
-  for (const [re, fn] of BUDGET_RULES) {
+  for (const [re, fn, turns] of BUDGET_RULES) {
     let m;
     while ((m = re.exec(s))) {
-      const next = fn(...m.slice(1));
+      let next = fn(...m.slice(1)), from = m.index;
+      // "I would not wish to part with more than 26 dollars": a refusal earlier
+      // in the clause turns the comparison round, unless it is about a product.
+      if (turns) {
+        const clause = s.slice(0, m.index).search(LAST_CLAUSE);
+        const no = [...s.slice(clause, m.index).matchAll(NO_WORD)].at(-1);
+        const between = no ? s.slice(clause + no.index + no[0].length, m.index) : '';
+        // "Leather is not okay, ... over $100" and the same without the comma:
+        // that "not" has a value of its own.
+        const at = no ? clause + no.index : 0, back = Math.max(0, at - 40);
+        const spoken = no && findForms(s.slice(back, at), catalog.facetValues, catalog.facetForms, ALSO).some((h) => {
+          const own = s.slice(back + h.end).match(NEG_AFTER);
+          return own && back + h.end + own[0].length > at;
+        });
+        if (no && !spoken && !tokenize(between).some((t) => (catalog.postings.get(t)?.length ?? 0) > 12)) {
+          next = { min: next.max, max: next.min };
+          from = clause + no.index;
+        }
+      }
       const previous = out.budget ?? { min: null, max: null };
       out.budget = {
         min: next.min == null ? previous.min : previous.min == null ? next.min : Math.max(previous.min, next.min),
         max: next.max == null ? previous.max : previous.max == null ? next.max : Math.min(previous.max, next.max),
       };
-      blank(m.index, m.index + m[0].length);
+      blank(from, m.index + m[0].length);
     }
   }
   if (out.budget?.min != null && out.budget?.max != null && out.budget.min > out.budget.max) {
@@ -569,9 +681,10 @@ export function parseRequest(text, catalog) {
     }
     const taken = before.match(TAKE_OUT) && after.match(OUT);
     const iff = before.match(IF_IT_IS), then = iff && after.match(THEN_NO);
-    if (taken || then) {
+    const had = before.match(TRIED), over = had && after.match(NOT_AGAIN);
+    if (taken || then || over) {
       refuse(h.facet, h.value, say);
-      blank(taken ? before.match(TAKE_OUT).index : iff.index, h.end + (taken || then)[0].length);
+      blank(taken ? before.match(TAKE_OUT).index : (then ? iff : had).index, h.end + (taken || then || over)[0].length);
       continue;
     }
     const spare = after.match(NOT_A_MUST);
@@ -611,8 +724,8 @@ export function parseRequest(text, catalog) {
     const from = cue.index + cue[0].length;
     if (s[from] === '-') continue;                          // no-show, non-iron
     const tail = s.slice(from);
-    const lead = tail.length - tail.trimStart().length;
-    const ext = tail.trimStart().split(' ').slice(0, 7).join(' ');
+    const lead = tail.match(/^[\s:=]*/)[0].length;
+    const ext = tail.slice(lead).split(' ').slice(0, 7).join(' ');
     const first = ext.split(' ')[0] ?? '';
     let limit = 5;
     if (cue[0] === 'no') {
@@ -620,7 +733,7 @@ export function parseRequest(text, catalog) {
       const w = ext.split(' '), or = (x) => x === 'or' || x === 'nor';
       for (limit = 2; or(w[limit - 1]) || or(w[limit]);) limit += or(w[limit]) ? 2 : 1;
     }
-    let stop = ext.search(/[,.;!?—–]|\s-\s|\s(?:and|(?<!anything\s)but)\s|\s(?:not|no|nothing|without|except|excepting|excluding|avoid|avoiding|never|minus|sans|skip|leave|anything|other|rather|instead|don't|dont|doesn't|doesnt|shouldn't|shouldnt|can't|cant|cannot|mustn't|isn't|aren't|isnt|arent|wouldn't|wouldnt)\s/);
+    let stop = ext.search(/[,.;:!?—–]|\s-\s|\s(?:and|(?<!anything\s)but)\s|\s(?:not|no|nothing|without|except|excepting|excluding|avoid|avoiding|never|minus|sans|skip|leave|anything|other|rather|instead|don't|dont|doesn't|doesnt|shouldn't|shouldnt|can't|cant|cannot|mustn't|isn't|aren't|isnt|arent|wouldn't|wouldnt)\s/);
     const next = ext.slice(1).search(NEG_NEXT);
     if (next !== -1 && (stop === -1 || next < stop)) stop = next;
     let win = (stop === -1 ? ext : ext.slice(0, stop)).split(' ').slice(0, limit).join(' ');
@@ -679,6 +792,7 @@ export function parseRequest(text, catalog) {
 
   for (const re of FILLER) s = s.replace(re, ' ');
   s = dropTalk(s, catalog);
+  out.optional.push(...beside(s, catalog, out.optional));
 
   for (const hint of hints) {
     s += ` ${hint}`;
