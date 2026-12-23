@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs';
 import * as engine from '../public/engine.js';
 import { mulberry32, queryFor, answerAs } from './bench.mjs';
 import { floorFailures, listeningFailures, report } from './floors.mjs';
-import { BLIND_1 } from './phrasings_blind.mjs';
+import { BLIND_1, BLIND_2 } from './phrasings_blind.mjs';
 
 const cat = new engine.Catalog(JSON.parse(
   readFileSync(new URL('../public/data/catalog.json', import.meta.url), 'utf8')));
@@ -183,7 +183,7 @@ const parse = engine.parseRequest
   });
 
 const SETS = {
-  first: { FILLER, STATED, NEGATED, BUDGET, WAVED }, holdout: HOLDOUT, blind1: BLIND_1,
+  first: { FILLER, STATED, NEGATED, BUDGET, WAVED }, holdout: HOLDOUT, blind1: BLIND_1, blind2: BLIND_2,
 };
 
 export function agentBench({ n = 800, seed = 2026, maxAsks = 3, holdout = false, set = holdout ? 'holdout' : 'first' } = {}) {
