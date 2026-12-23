@@ -118,7 +118,7 @@ export function claims(head, hist) {
   add('data: priced share', `Prices exist for one product in ${words[inN] ?? inN}`);
   add('first screen: agent Hit@10 / Hit@1', `Hit@10 ${r3(a['Hit@10'])} (Hit@1 ${r3(a['Hit@1'])})`);
   add('first screen: held-out Hit@10', `held-out phrasings the parser was not tuned on, ${r3(h['Hit@10'])}`);
-  add('first screen: keyword baseline', `scored Hit@10 ${r3(kw.summary['Hit@10'])} and turned every refusal into a requirement`);
+  add('first screen: before and after the parser', `adding the parser raised Hit@10 from ${r3(kw.summary['Hit@10'])} to ${r3(pr.summary['Hit@10'])}; the keyword matcher before it also turned every refusal into a requirement`);
   for (const l of [al, hl]) {
     for (const k of ['negationInverted', 'negationViolatedInTop10', 'budgetViolatedInTop10']) {
       if (pctOf(l[k]) !== '0%') add(`listening ${k} is zero`, `__${k} is ${l[k]}__`);
@@ -202,6 +202,16 @@ export function checkReadme(readme, head, hist) {
   for (const m of flat.matchAll(/(\d+) hand-written (?:sentences|parse cases)/g)) {
     if (+m[1] !== head.parse_cases.total) failures.push(`README says "${m[0]}", parse_test.mjs has ${head.parse_cases.total}`);
   }
+  // The floors the README states are the ones `npm test` really passes to the benchmarks.
+  const testCmd = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts.test;
+  const floors = (script) => [...testCmd.matchAll(new RegExp(`node scripts/${script}\\.mjs[^&]*`, 'g'))]
+    .map(([cmd]) => ['hit10', 'hit1'].map((f) => Number(cmd.match(new RegExp(`--min-${f}=([\\d.]+)`))?.[1]).toFixed(2)).join(' / '));
+  const [kwFloor] = floors('bench'), agentFloors = floors('agentbench');
+  for (const f of agentFloors) {
+    const want = `(${kwFloor} for keywords, ${f}`;
+    if (!flat.includes(want)) failures.push(`npm test floors: README does not say ${JSON.stringify(want)}`);
+  }
+  if (agentFloors.length !== 2) failures.push(`npm test runs agentbench ${agentFloors.length} times, expected 2 (plain and held-out)`);
   for (const { what, text } of claims(head, hist)) {
     if (typeof text === 'string') {
       if (!flat.includes(text.replace(/\s+/g, ' '))) failures.push(`${what}: README does not say ${JSON.stringify(text)}`);

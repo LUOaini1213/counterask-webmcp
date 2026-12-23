@@ -10,16 +10,17 @@ Built for [The WebMCP Challenge](https://webmcp.devpost.com/) (September 2026).
 - **Built:** a static storefront whose `search_products` tool hands the agent
   the one question worth asking when the candidates cannot be told apart, and
   a rule-based parser that reads budgets, refusals and stated attributes.
-- **Found:** on 800 agent-style sentences it scores Hit@10 0.993 (Hit@1 0.904),
-  and on held-out phrasings the parser was not tuned on, 0.991, with no refusal
-  read as a requirement and no budget broken in the top 10. On the commit
-  before the parser, the keyword matcher scored Hit@10 0.793 and turned every
-  refusal into a requirement.
+- **Found:** on the same 800 agent-style sentences, adding the parser raised
+  Hit@10 from 0.793 to 0.999; the keyword matcher before it also turned every
+  refusal into a requirement. The current code, on a rebuilt index and a changed
+  sentence set, scores Hit@10 0.993 (Hit@1 0.904), and on held-out phrasings the
+  parser was not tuned on, 0.991, with no refusal read as a requirement and no
+  budget broken in the top 10.
 - **Limits:** the parser is regular expressions, not a language model; the
   benchmark shopper is simulated from each product's own record; only one
   product in five has a price. Every figure here is in [`results/`](results/):
   `npm run check` recomputes the current ones, and
-  `node scripts/history.mjs --check` rebuilds the 0.793 from the old commit.
+  `node scripts/history.mjs --check` rebuilds 0.793 and 0.999 from the old commits.
 
 **Try it:** <https://luoaini1213.github.io/counterask-webmcp/> works as a search
 page in any modern browser. Search **belt**, answer the material question, then
