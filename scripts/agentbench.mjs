@@ -19,15 +19,15 @@
 //   node scripts/agentbench.mjs 2000
 //   node scripts/agentbench.mjs --holdout  # a second set of phrasings, see HOLDOUT
 //   node scripts/agentbench.mjs --blind1   # written without sight of the parser;
-//   node scripts/agentbench.mjs --blind2   # so are --blind2 and --blind3; phrasings_blind.mjs
-//   node scripts/agentbench.mjs --blind3   # says what each set is worth
+//   node scripts/agentbench.mjs --blind2   # so are --blind2 to --blind4; phrasings_blind.mjs
+//   node scripts/agentbench.mjs --blind4   # says what each set is worth
 //   node scripts/agentbench.mjs 400 --holdout --min-hit10=0.98 --listening   # exit 1 on a regression
 
 import { readFileSync } from 'node:fs';
 import * as engine from '../public/engine.js';
 import { mulberry32, queryFor, answerAs } from './bench.mjs';
 import { floorFailures, listeningFailures, report } from './floors.mjs';
-import { BLIND_1, BLIND_2, BLIND_3 } from './phrasings_blind.mjs';
+import { BLIND_1, BLIND_2, BLIND_3, BLIND_4 } from './phrasings_blind.mjs';
 
 const cat = new engine.Catalog(JSON.parse(
   readFileSync(new URL('../public/data/catalog.json', import.meta.url), 'utf8')));
@@ -184,7 +184,7 @@ const parse = engine.parseRequest
   });
 
 const SETS = {
-  first: { FILLER, STATED, NEGATED, BUDGET, WAVED }, holdout: HOLDOUT, blind1: BLIND_1, blind2: BLIND_2, blind3: BLIND_3,
+  first: { FILLER, STATED, NEGATED, BUDGET, WAVED }, holdout: HOLDOUT, blind1: BLIND_1, blind2: BLIND_2, blind3: BLIND_3, blind4: BLIND_4,
 };
 
 export function agentBench({ n = 800, seed = 2026, maxAsks = 3, holdout = false, set = holdout ? 'holdout' : 'first' } = {}) {
@@ -292,7 +292,7 @@ if (process.argv[1]?.endsWith('agentbench.mjs')) {
   const set = Object.keys(SETS).find((k) => args.includes(`--${k}`)) ?? 'first';
   const n = Number(args.find((a) => /^\d+$/.test(a))) || 800;
   const { summary, listening, counts, misses, violations } = agentBench({ n, set });
-  console.log({ first: 'first set of phrasings', holdout: 'second set of phrasings', blind1: 'first blind set', blind2: 'second blind set', blind3: 'third blind set' }[set]);
+  console.log({ first: 'first set of phrasings', holdout: 'second set of phrasings', blind1: 'first blind set', blind2: 'second blind set', blind3: 'third blind set', blind4: 'fourth blind set' }[set]);
   console.log(summary);
   console.log(listening);
   for (const v of violations.slice(0, 5)) {
