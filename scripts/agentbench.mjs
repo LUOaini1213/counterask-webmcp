@@ -71,7 +71,7 @@ const BUDGET = [
 // A second set of phrasings, run with `--holdout`. The name promises too much:
 // the rules that read these lines were written together with them, so the set
 // shows that those rules hold, not how the parser does on wording it has never
-// met. That is what the two blind sets are for (phrasings_blind.mjs).
+// met. That is what the four blind sets are for (phrasings_blind.mjs).
 const HOLDOUT = {
   FILLER: [
     (q) => `any chance you have ${q}?`,

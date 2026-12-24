@@ -13,10 +13,11 @@ Built for [The WebMCP Challenge](https://webmcp.devpost.com/) (September 2026).
 - **Found:** on the same 800 agent-style sentences, adding the parser raised
   Hit@10 from 0.793 to 0.999; the keyword matcher before it also turned every
   refusal into a requirement. The parser had been written for those sentences.
-  In December 2026 writers who had never seen it wrote new ones: on that wording
-  it scored 0.783 and took 70% of the refusals for wishes. After three rounds
-  of repair the current code scores 0.916 and 25% on the same sentences, which
-  it had not seen either.
+  In December 2026 language models that had never seen it wrote four sets of new
+  ones. On the last set the parser as it stood then (0.993 on its own sentences)
+  scored 0.783 and took 70% of the refusals for wishes. After three rounds of
+  repair the current code scores 0.916 and 25% on the same sentences, which it
+  had not seen either.
 - **Limits:** the parser is regular expressions, not a language model; the
   benchmark shopper is simulated from each product's own record; only one
   product in five has a price. Every figure here is in [`results/`](results/):
@@ -150,7 +151,7 @@ The same 800 targets are also run under a second set of phrasings (`--holdout`:
 the closure"…). On the current code those score Hit@10 0.991 · Hit@1 0.900 ·
 MRR 0.935 with the same zero failures. This page used to call that set wording
 the parser "was not tuned on". That was wrong: the rules that read it came in
-the same commits as the set. And 168 hand-written sentences in
+the same commits as the set. And 203 hand-written sentences in
 [`scripts/parse_test.mjs`](scripts/parse_test.mjs) pin down what must be read
 and what must be left alone: *no-show socks* refuse nothing, *size 10* is not a
 budget, *41mm* is not $41, *Under Armour* is a brand.
@@ -176,17 +177,27 @@ repaired with the set in view, and the next set came from new writers.
 The repairs: refusals that follow the value ("leather is not okay"), more ways
 to refuse, to waive and to cap a price, refusals that end at a colon, chat
 spelling. The third row is lower than the second because one repair was a
-mistake. A rule that picked one run of words as the product helped on the set
-it was written for and cost nine points on the next (0.960 without it), so it
-was taken out again. As regression tests the first three sets now score 0.990,
-0.980 and 0.988, with no refusal taken for a wish.
+mistake. A rule that picked one run of words as the product cost nine points on
+the third set (0.869 with it, 0.960 without) and one point on the second, the
+set it was written for (0.971 with it, 0.980 without), so it was taken out
+again. As regression tests the first three sets now score 0.990, 0.980 and
+0.988, with no refusal taken for a wish.
+
+A review after the fourth run compared the two parsers on plain requests. It
+found some that the old one had read rightly and the repaired one did not, among
+them "a belt that can't be leather" and "boots size 11 $100"; a blind set does not
+show that. They are fixed and pinned in the parser tests. All 800 sentences of the
+fourth set are still read exactly as in its first run.
 
 What the current parser still gets wrong, on the fourth set: "anything bar
 leather", "leather would be no good to him", "the one thing he won't have is
-leather" and "has ruled out leather" are taken for wishes; "any ol' material
-will do" and "I ain't picky on the material" are not heard; "my budget stops at
-$26" and "nothin under $14 or over $26" are misread. They are listed rather than
-patched, so that the figure stays true of the code as it is. Regular expressions
+leather" and "has ruled out leather" are taken for wishes; "any ol material will
+do", "I ain't picky on material" and "material is up to y'all" are not heard;
+"I ain't payin over $26" and "nothin under $14 or over $26" are read as at least
+$26, "my budget stops at $26" and "14 to 26 dollar belt" as around $26. They are
+listed rather than patched, so that the figure stays true of the code as it is.
+Some of the words around a request ("a lovely day", "the final choice") are still
+looked for in titles. Regular expressions
 will not catch every way to say no, which is one more reason for the
 `understood` block: the agent can see how it was read and say it again.
 
@@ -416,7 +427,7 @@ Two benchmarks, both self-supervised from the product records, both seeded:
   listening check at zero failures. On wording it had not seen: Hit@10 0.916 ·
   Hit@1 0.843 · MRR 0.870, see above. `SHOPPER=menu` runs either
   benchmark with a shopper who can only pick from the four options shown.
-- [`scripts/parse_test.mjs`](scripts/parse_test.mjs) — 168 hand-written
+- [`scripts/parse_test.mjs`](scripts/parse_test.mjs) — 203 hand-written
   sentences with what the parser must and must not take from each.
 - [`scripts/fuzz.mjs`](scripts/fuzz.mjs) — 4,000 sentences nobody wrote,
   built from fragments of every pass in random order: the parser must never
@@ -517,7 +528,7 @@ scripts/
   eval.mjs          pool sizes, ask rate, timing across 50 queries
   floors.mjs        the floors bench.mjs and agentbench.mjs enforce under npm test
   results.mjs       writes results/bench_head.json; --check also matches it against this README
-  history.mjs       rebuilds results/history.json from the pre-parser and pre-rebuild commits
+  history.mjs       rebuilds results/history.json from the pre-parser, pre-rebuild and blind-set commits
   hygiene_check.mjs no local machine paths in tracked files
   experiments/      one-off tuning measurements, each described in its README
   video/            the CDP driver used to record the demo

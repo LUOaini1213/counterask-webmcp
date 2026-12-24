@@ -165,8 +165,8 @@
     }
   },
   "parse_cases": {
-    "passed": 168,
-    "total": 168
+    "passed": 203,
+    "total": 203
   },
   "examples": {
     "belt": {
@@ -392,6 +392,6 @@
   "size_bytes": {
     "catalog_raw": 2525914,
     "catalog_gzip": 610308,
-    "public_gzip": 669406
+    "public_gzip": 670894
   }
 }

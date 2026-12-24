@@ -121,7 +121,7 @@ export function claims(head, hist) {
   // Wording the parser had not met: the first run of each blind set, and the parser of November on the same sentences.
   const seen = (r) => [r3(r.summary['Hit@10']), pctOf(r.listening.negationInverted), pctOf(r.listening.wavedThroughHeard)];
   const last = BLIND.at(-1), [now, then] = [seen(hist.blind[last].first_run), seen(hist.blind[last].parser_before)];
-  add('first screen: unseen wording before', `it scored ${then[0]} and took ${then[1]} of the refusals for wishes`);
+  add('first screen: unseen wording before', `the parser as it stood then (${r3(a['Hit@10'])} on its own sentences) scored ${then[0]} and took ${then[1]} of the refusals for wishes`);
   add('first screen: unseen wording now', `the current code scores ${now[0]} and ${now[1]} on the same sentences`);
   BLIND.forEach((set, i) => {
     const b = set === last ? '**' : '', cells = seen(hist.blind[set].first_run).map((x) => `${b}${x}${b}`).join(' | ');
