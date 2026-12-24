@@ -770,7 +770,8 @@ export function parseRequest(text, catalog) {
   out.excludeTerms = [...termSources].filter(([, sources]) => sources.size).map(([word]) => word);
 
   for (const re of FILLER) s = s.replace(re, ' ');
-  s = dropTalk(s, catalog);
+  // Nobody makes conversation in three words: "guy quiksilver" names a brand.
+  if (((text || '').match(/[a-z0-9]+/gi) ?? []).length > 3) s = dropTalk(s, catalog);
 
   for (const hint of hints) {
     s += ` ${hint}`;

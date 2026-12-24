@@ -1,6 +1,6 @@
 {
   "generated_by": "node scripts/results.mjs",
-  "note": "Seeded (2026). bench = two- or three-word shopper; agentbench = agent-relayed sentences; holdout = phrasings the parser was not tuned on. Sizes are LF-normalised bytes, gzip at the zlib default level.",
+  "note": "Seeded (2026). bench = two- or three-word shopper; agentbench = agent-relayed sentences; holdout = a second set of phrasings, committed together with the rules that read it; blind1 to blind4 = written without sight of the parser (scripts/phrasings_blind.mjs), their first runs are in history.json. Sizes are LF-normalised bytes, gzip at the zlib default level.",
   "catalog": {
     "items": 9901,
     "sha256_lf": "38343ede831723c67b847edfd8251e2571764b9b4b6054b6e3cfc75d34f944c5",
@@ -27,8 +27,8 @@
       "Hit@10": 0.985,
       "Hit@1": 0.89,
       "MRR": 0.9256,
-      "meanTurns": 1.067,
-      "askRate": "6.8%"
+      "meanTurns": 1.07,
+      "askRate": "7.0%"
     },
     "listening": {
       "statedHeard": "100.0% of 353",
@@ -54,8 +54,8 @@
       "Hit@10": 0.9925,
       "Hit@1": 0.9038,
       "MRR": 0.9373,
-      "meanTurns": 1.075,
-      "askRate": "7.5%"
+      "meanTurns": 1.076,
+      "askRate": "7.6%"
     },
     "listening": {
       "statedHeard": "100.0% of 707",
@@ -73,8 +73,8 @@
       "Hit@10": 0.9912,
       "Hit@1": 0.9,
       "MRR": 0.9347,
-      "meanTurns": 1.074,
-      "askRate": "7.4%"
+      "meanTurns": 1.075,
+      "askRate": "7.5%"
     },
     "listening": {
       "statedHeard": "100.0% of 707",
@@ -86,9 +86,87 @@
       "reasksAfterDecline": 0
     }
   },
+  "agentbench_800_blind": {
+    "blind1": {
+      "summary": {
+        "targets": 800,
+        "Hit@10": 0.99,
+        "Hit@1": 0.9025,
+        "MRR": 0.9354,
+        "meanTurns": 1.075,
+        "askRate": "7.5%"
+      },
+      "listening": {
+        "statedHeard": "100.0% of 707",
+        "wavedThroughHeard": "100.0% of 247",
+        "negationInverted": "0.0% of 207",
+        "negationViolatedInTop10": "0.0% of 207",
+        "budgetViolatedInTop10": "0.0% of 72",
+        "redundantAsks": 0,
+        "reasksAfterDecline": 0
+      }
+    },
+    "blind2": {
+      "summary": {
+        "targets": 800,
+        "Hit@10": 0.98,
+        "Hit@1": 0.8962,
+        "MRR": 0.9295,
+        "meanTurns": 1.421,
+        "askRate": "42.1%"
+      },
+      "listening": {
+        "statedHeard": "100.0% of 707",
+        "wavedThroughHeard": "100.0% of 247",
+        "negationInverted": "0.0% of 207",
+        "negationViolatedInTop10": "0.0% of 207",
+        "budgetViolatedInTop10": "0.0% of 72",
+        "redundantAsks": 0,
+        "reasksAfterDecline": 0
+      }
+    },
+    "blind3": {
+      "summary": {
+        "targets": 800,
+        "Hit@10": 0.9875,
+        "Hit@1": 0.9012,
+        "MRR": 0.9339,
+        "meanTurns": 1.103,
+        "askRate": "10.3%"
+      },
+      "listening": {
+        "statedHeard": "100.0% of 707",
+        "wavedThroughHeard": "98.8% of 247",
+        "negationInverted": "0.0% of 207",
+        "negationViolatedInTop10": "0.0% of 207",
+        "budgetViolatedInTop10": "0.0% of 72",
+        "redundantAsks": 0,
+        "reasksAfterDecline": 0
+      }
+    },
+    "blind4": {
+      "summary": {
+        "targets": 800,
+        "Hit@10": 0.9163,
+        "Hit@1": 0.8425,
+        "MRR": 0.8702,
+        "meanTurns": 1.269,
+        "askRate": "26.9%"
+      },
+      "listening": {
+        "statedHeard": "100.0% of 707",
+        "wavedThroughHeard": "87.0% of 247",
+        "negationInverted": "24.6% of 207",
+        "negationViolatedInTop10": "8.2% of 207",
+        "budgetViolatedInTop10": "1.4% of 72",
+        "redundantAsks": 1,
+        "reasksAfterDecline": 0
+      }
+    }
+  },
   "parse_cases": {
-    "passed": 80,
-    "total": 80
+    "passed": 167,
+    "total": 167
   },
   "examples": {
     "belt": {
@@ -314,6 +392,6 @@
   "size_bytes": {
     "catalog_raw": 2525914,
     "catalog_gzip": 610308,
-    "public_gzip": 658414
+    "public_gzip": 669369
   }
 }
