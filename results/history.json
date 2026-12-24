@@ -1,6 +1,6 @@
 {
   "generated_by": "node scripts/history.mjs",
-  "note": "keyword = the engine at 97e9f51 run with the agent benchmark from 619981d; parser = 619981d; preIndex = 796b926, the last commit before the attribute index rebuild. Seeded (2026), 800 targets.",
+  "note": "keyword = the engine at 97e9f51 run with the agent benchmark from 619981d; parser = 619981d; preIndex = 796b926, the last commit before the attribute index rebuild. blind = first run of each blind set on the commit that added it, and the same sentences read by the parser of 3fbf74d. Seeded (2026), 800 targets.",
   "keyword": {
     "commit": "97e9f511bff82a14842d0174beb8b30b3e6d5a0f",
     "agentbench_800": {
@@ -97,6 +97,172 @@
       "occasion": 24.8,
       "fit": 7.6,
       "color": 0
+    }
+  },
+  "blind": {
+    "blind1": {
+      "commit": "5fc71e06d61808f0f1daf649d701f9420e7699c0",
+      "first_run": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.8438,
+          "Hit@1": 0.7675,
+          "MRR": 0.7964,
+          "meanTurns": 1.204,
+          "askRate": "20.4%"
+        },
+        "listening": {
+          "statedHeard": "99.7% of 707",
+          "wavedThroughHeard": "34.4% of 247",
+          "negationInverted": "44.9% of 207",
+          "negationViolatedInTop10": "14.0% of 207",
+          "budgetViolatedInTop10": "1.4% of 72",
+          "redundantAsks": 3,
+          "reasksAfterDecline": 0
+        }
+      },
+      "parser_before": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.8438,
+          "Hit@1": 0.7675,
+          "MRR": 0.7964,
+          "meanTurns": 1.204,
+          "askRate": "20.4%"
+        },
+        "listening": {
+          "statedHeard": "99.7% of 707",
+          "wavedThroughHeard": "34.4% of 247",
+          "negationInverted": "44.9% of 207",
+          "negationViolatedInTop10": "14.0% of 207",
+          "budgetViolatedInTop10": "1.4% of 72",
+          "redundantAsks": 3,
+          "reasksAfterDecline": 0
+        }
+      }
+    },
+    "blind2": {
+      "commit": "ce3dc2a8ca63345c0d212ab8acc05014637bb05b",
+      "first_run": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.8938,
+          "Hit@1": 0.8213,
+          "MRR": 0.8489,
+          "meanTurns": 1.619,
+          "askRate": "61.9%"
+        },
+        "listening": {
+          "statedHeard": "99.9% of 707",
+          "wavedThroughHeard": "47.0% of 247",
+          "negationInverted": "17.4% of 207",
+          "negationViolatedInTop10": "8.7% of 207",
+          "budgetViolatedInTop10": "2.8% of 72",
+          "redundantAsks": 12,
+          "reasksAfterDecline": 0
+        }
+      },
+      "parser_before": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.82,
+          "Hit@1": 0.7538,
+          "MRR": 0.7791,
+          "meanTurns": 1.666,
+          "askRate": "66.6%"
+        },
+        "listening": {
+          "statedHeard": "99.4% of 707",
+          "wavedThroughHeard": "21.5% of 247",
+          "negationInverted": "41.5% of 207",
+          "negationViolatedInTop10": "22.2% of 207",
+          "budgetViolatedInTop10": "9.7% of 72",
+          "redundantAsks": 18,
+          "reasksAfterDecline": 0
+        }
+      }
+    },
+    "blind3": {
+      "commit": "efb2ffec80071b765c2102bf70292da090392cb2",
+      "first_run": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.8688,
+          "Hit@1": 0.7987,
+          "MRR": 0.824,
+          "meanTurns": 1.149,
+          "askRate": "14.9%"
+        },
+        "listening": {
+          "statedHeard": "100.0% of 707",
+          "wavedThroughHeard": "63.6% of 247",
+          "negationInverted": "5.8% of 207",
+          "negationViolatedInTop10": "1.9% of 207",
+          "budgetViolatedInTop10": "1.4% of 72",
+          "redundantAsks": 4,
+          "reasksAfterDecline": 0
+        }
+      },
+      "parser_before": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.8812,
+          "Hit@1": 0.8113,
+          "MRR": 0.8377,
+          "meanTurns": 1.465,
+          "askRate": "46.5%"
+        },
+        "listening": {
+          "statedHeard": "100.0% of 707",
+          "wavedThroughHeard": "42.5% of 247",
+          "negationInverted": "31.4% of 207",
+          "negationViolatedInTop10": "10.1% of 207",
+          "budgetViolatedInTop10": "5.6% of 72",
+          "redundantAsks": 8,
+          "reasksAfterDecline": 0
+        }
+      }
+    },
+    "blind4": {
+      "commit": "f304606c77f99ae53fa04636b02b0fb1d759b97b",
+      "first_run": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.9163,
+          "Hit@1": 0.8425,
+          "MRR": 0.8702,
+          "meanTurns": 1.269,
+          "askRate": "26.9%"
+        },
+        "listening": {
+          "statedHeard": "100.0% of 707",
+          "wavedThroughHeard": "87.0% of 247",
+          "negationInverted": "24.6% of 207",
+          "negationViolatedInTop10": "8.2% of 207",
+          "budgetViolatedInTop10": "1.4% of 72",
+          "redundantAsks": 1,
+          "reasksAfterDecline": 0
+        }
+      },
+      "parser_before": {
+        "summary": {
+          "targets": 800,
+          "Hit@10": 0.7825,
+          "Hit@1": 0.72,
+          "MRR": 0.7424,
+          "meanTurns": 1.423,
+          "askRate": "42.3%"
+        },
+        "listening": {
+          "statedHeard": "100.0% of 707",
+          "wavedThroughHeard": "28.3% of 247",
+          "negationInverted": "70.0% of 207",
+          "negationViolatedInTop10": "26.6% of 207",
+          "budgetViolatedInTop10": "9.7% of 72",
+          "redundantAsks": 8,
+          "reasksAfterDecline": 0
+        }
+      }
     }
   }
 }

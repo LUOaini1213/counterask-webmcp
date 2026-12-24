@@ -135,28 +135,65 @@ export function extractConstraints(query, facetValues, facetForms = null) {
 // product description, which is what the ranker wanted all along.
 
 const AMOUNT = String.raw`(?<![a-z0-9.,])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![a-z0-9]|[,.]\d)(?!\s*(?:mm|cm|inch|inches|in\b|ft|feet|oz|lbs?|kg|ml|pack|packs|pairs?|pcs|pieces?|count|ct|x\b|"|”|%))`;
-const MONEY = String.raw`\$?\s?${AMOUNT}\s?(?:dollars?|bucks|usd)?`;
-const MARKED = String.raw`(?:\$\s?${AMOUNT}|${AMOUNT}\s?(?:dollars?|bucks|usd))`;
+// "50$" is an amount; in "size 11 $100" the "$" belongs to what follows.
+const MONEY = String.raw`(?:us\$|usd|\$)?\s?${AMOUNT}\s?(?:dollars?|bucks|(?:usd|\$)(?!\s?\d))?`;
+const MARKED = String.raw`(?:(?:us\$|usd|\$)\s?${AMOUNT}|${AMOUNT}\s?(?:dollars?|bucks|(?:usd|\$)(?!\s?\d)))`;
+// "don't", "cannot", "would not", the way people write them.
+const CANNOT = String.raw`(?:(?:do|does|did|is|are|was|should|would|could|must|can|will)(?:n't|nt| not)|cannot|can't|cant|won't|wont)`;
+// "I don't want to spend more than", "it must not go over": a refused "more
+// than" is a ceiling. Only words that can stand between the two are allowed,
+// so "not leather, over $50" stays a floor.
+const REFUSED = String.raw`(?:${CANNOT}|not|no|nothing|never|none|without)(?:\s+(?:to|want|wanna|wish|like|going|gonna|go|get|be|being|spend|spending|pay|paying|cost|costs|costing|priced?|prices|it|that|that's|is|are|am|anything|any|much|even|looking|willing|planning|prepared|sell|sold|a|the|cent|penny|dollar|single|really|i|we|he|she|they|you|ones?))*`;
+// A bare "cap" is something this store sells, so it needs "price cap" or "cap of".
+const LIMIT = String.raw`(?:(?:(?:price|budget|spending|spend|upper|cost)\s+)?(?:limit|ceiling|max(?:imum)?)(?:\s+(?:price|budget|spend|cost|amount|limit))?|(?:price|budget|spending|cost) cap|cap(?= of ))`;
+const FLOOR = String.raw`(?:(?:price|lower)\s+)?(?:floor|min(?:imum)?)(?:\s+(?:price|budget|spend|cost|amount|limit))?`;
+const TOP = String.raw`(?:(?:absolute|acceptable|possible|allowed|upper|price)\s+)*(?:max(?:imum)?|highest|most|limit|ceiling|cap|top)`;
+const LOW = String.raw`(?:(?:absolute|acceptable|possible|allowed|lower|price)\s+)*(?:min(?:imum)?|lowest|least|floor)`;
 const amount = (value) => Number(value.replace(/,/g, ''));
 const near = (n) => ({ min: Math.floor(n * 0.75), max: Math.ceil(n * 1.25) });
 const BUDGET_RULES = [
-  [String.raw`\b(?:between|from)\s+${MONEY}\s*(?:and|to|-|–)\s*${MONEY}`, (a, b) => ({ min: amount(a), max: amount(b) })],
-  [String.raw`\$\s?${AMOUNT}\s?(?:-|–|to)\s?\$?\s?${AMOUNT}`, (a, b) => ({ min: amount(a), max: amount(b) })],
-  [String.raw`\b${AMOUNT}\s?(?:-|–|to)\s?${AMOUNT}\s?(?:dollars|bucks|usd)\b`, (a, b) => ({ min: amount(a), max: amount(b) })],
+  [String.raw`\b(?:between|from)\s+${MONEY}\s*(?:and|to|up to|-|–|—)\s*${MONEY}`, (a, b) => ({ min: amount(a), max: amount(b) })],
+  [String.raw`(?:us\$|usd|\$)\s?${AMOUNT}\s?(?:-|–|—|to|up to)\s?(?:us\$|usd|\$)?\s?${AMOUNT}(?:\s?(?:dollars?|bucks|usd))?`, (a, b) => ({ min: amount(a), max: amount(b) })],
+  [String.raw`\b${AMOUNT}\s?(?:-|–|—|to|up to)\s?${AMOUNT}\s?(?:dollars|bucks|usd)\b`, (a, b) => ({ min: amount(a), max: amount(b) })],
+  // "$20 is my limit", "with $10 as the lowest price": the amount comes first.
+  [String.raw`${MONEY}\s+(?:is|as|being|would be)\s+(?:(?:the|my|our|his|her|their|an?)\s+)?${TOP}\b(?:\s+(?:price|budget|amount))?(?:\s+(?:i|we|he|she|they)(?:'d| would| can| could| want to| will)?(?:\s+(?:spend|pay|go))?)?`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`${MONEY}\s+(?:is|as|being|would be)\s+(?:(?:the|my|our|his|her|their|an?)\s+)?${LOW}\b(?:\s+(?:price|budget|amount))?`, (a) => ({ min: amount(a), max: null })],
   // Read negated comparisons before their positive fragments: "not under"
   // must not be claimed by the later "under" rule and become a ceiling.
-  [String.raw`\b(?:no more than|not more than|not over|not above)\s+${MONEY}`, (a) => ({ min: null, max: amount(a) })],
-  [String.raw`\b(?:no less than|not less than|not under|not below)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
-  [String.raw`\b(?:under|below|less than|cheaper than|lower than|up to|at most|max(?:imum)?(?: of)?|within|budget(?: is| of)?|capped at)\s+${MONEY}`, (a) => ({ min: null, max: amount(a) })],
-  [String.raw`\b(?:over|above|more than|at least|min(?:imum)?(?: of)?|starting (?:at|from)|upwards of)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
+  [String.raw`\b${REFUSED}\s+(?:more than|over|above|beyond|past|higher than|greater than|dearer than|pricier than|in excess of|exceed(?:s|ing)?)\s+${MONEY}`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`\b${REFUSED}\s+(?:less than|under|below|lower than|cheaper than)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
+  [String.raw`\b(?:under|below|less than|cheaper than|lower than|south of)(?:\s+or\s+equal\s+to)?\s+${MONEY}`, (a) => ({ min: null, max: amount(a) }), 'turns'],
+  [String.raw`${MONEY}\s*(?:is|'s) as (?:much|high|far) as\b(?:\s+(?:i|we|he|she|they|my (?:user|client|customer))(?:'ll|'d| can| will| would| want to)?(?:\s+(?:go|spend|pay))?)?`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`${MARKED}\s*(?:,\s*|and\s+)?(?:not a (?:cent|penny|dollar|dime) more|(?:and )?no(?:thing)? more(?! than))\b`, (a, b) => ({ min: null, max: amount(a ?? b) })],
+  [String.raw`${MONEY}\s*(?:is|'s) all\s+(?:i|we|he|she|they|my (?:user|client|customer))\b(?:'ve got| have| has| can(?: spend| pay)?| want to spend)?`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`\b(?:up to|at (?:the )?(?:very |absolute )?most|within|capped at|budget(?:'s|\s+(?:is|of|at))?\s?[:=]?|${LIMIT}(?:\s+(?:is|of|at|being))?\s?[:=]?)\s+(?:only\s+)?${MONEY}`, (a) => ({ min: null, max: amount(a) })],
+  // Without a currency these count something else: "stretch to 44", "sizes as high
+  // as 15", "keep it to 3", "past 60", "a 30 min run", "size 13 or up".
+  [String.raw`\b(?:topp?(?:ing|s)? out at|(?:go |pay |spend )?as (?:much|high|far) as|stretch(?:ing)? to|keep (?:it|this|that|the price) to)\s+(?:only\s+)?${MARKED}`, (a, b) => ({ min: null, max: amount(a ?? b) })],
+  [String.raw`\b(?:beyond|past)\s+${MARKED}`, (a, b) => ({ min: amount(a ?? b), max: null }), 'turns'],
+  [String.raw`${MARKED}\s+(?:and (?:less|under|below|cheaper)|(?:or|and) lower)\b`, (a, b) => ({ min: null, max: amount(a ?? b) })],
+  [String.raw`${MARKED}\s+(?:and (?:more|above|over)|(?:or|and) higher|or up|min)\b`, (a, b) => ({ min: amount(a ?? b), max: null })],
+  [String.raw`(?:<=?|≤)\s?${MONEY}`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`\bsub[- ]?\s?${MARKED}`, (a, b) => ({ min: null, max: amount(a ?? b) })],
+  [String.raw`(?:>=?|≥)\s?${MONEY}`, (a) => ({ min: amount(a), max: null })],
+  [String.raw`\b(?:over|above|more than|higher than|exceed(?:s|ing)?)\s+${MONEY}`, (a) => ({ min: amount(a), max: null }), 'turns'],
+  [String.raw`\b(?:at (?:the )?(?:very )?least|${FLOOR}(?:\s+(?:is|of|at|being))?\s?[:=]?|starting (?:at|from)|upwards of|north of)\s+${MONEY}`, (a) => ({ min: amount(a), max: null })],
   [String.raw`\b(?:have|got)\s+${MONEY}\s+to spend\b`, (a) => ({ min: null, max: amount(a) })],
   [String.raw`${MONEY}\s+to spend\b`, (a) => ({ min: null, max: amount(a) })],
-  [String.raw`\b(?:have|got|spend|spending|pay|paying)\s+(?:about |around |up to )?${MARKED}`, (a, b) => ({ min: null, max: amount(a ?? b) })],
+  [String.raw`\b(?:have|got|spend|spending|pay|paying)\s+(?:only |just |about |around |up to )*${MARKED}`, (a, b) => ({ min: null, max: amount(a ?? b) })],
   [String.raw`\b(?:around|about|approximately|roughly|close to|near)\s+${MONEY}`, (a) => near(amount(a))],
-  [String.raw`${MONEY}\s+(?:or less|or under|or below|or cheaper|max|maximum|tops|at most|budget)\b`, (a) => ({ min: null, max: amount(a) })],
-  [String.raw`${MONEY}\s+(?:or more|or above|or over|minimum|at least|and up)\b`, (a) => ({ min: amount(a), max: null })],
+  [String.raw`${MONEY}\s+(?:or (?:less|under|below|cheaper)|max|maximum|tops|at (?:the )?(?:very |absolute )?(?:most|outside)|budget|limit|ceiling)\b`, (a) => ({ min: null, max: amount(a) })],
+  [String.raw`${MONEY}\s+(?:or (?:more|above|over)|and up|minimum|at (?:the )?(?:very )?least)\b`, (a) => ({ min: amount(a), max: null })],
   [String.raw`${MARKED}`, (a, b) => near(amount(a ?? b))],
-].map(([re, fn]) => [new RegExp(re), fn]);
+].map(([re, fn, turns]) => [new RegExp(re), fn, turns]);
+
+// What may stand between a "not" and the comparison it turns round: words about
+// paying. In "not bulky under $25" the "not" is about the wallet.
+const PAYING = /^(?:\s+(?:to|want|wanna|wish|like|care|able|allowed|willing|planning|prepared|looking|going|gonna|go|get|be|is|are|am|it|that|this|anything|something|any|much|even|really|part|with|shell|fork|hand|lay|out|spend|spending|pay|paying|cost|costs|costing|price|priced|prices|sell|sold|show|give|bring|send|me|us|i|we|he|she|they|you|a|an|the|one|ones|cent|penny|dollar|dime))*\s+$/;
+const NO_WORD = new RegExp(String.raw`\b(?:${CANNOT}|shan't|not|no|nothing|never|none|without)\b`, 'g');
+// Where the clause that ends the text begins.
+const CLAUSE = /[,.;:!?—–]|\s(?:and|but|so|because|since|though|although)(?=\s)/g;
+const lastClause = (text) => [...text.matchAll(CLAUSE)].at(-1)?.index ?? 0;
 
 const SORT_RULES = [
   [/\b(?:cheapest|lowest price|least expensive|cheap(?:er)?|inexpensive|affordable|budget[- ]friendly|on a budget|low[- ]cost)\b/, 'price_asc'],
@@ -168,8 +205,85 @@ const SORT_RULES = [
 // "not", and everything a person says instead of "not". "non" is absent on
 // purpose: "non-slip", "non-iron" name a feature, they refuse nothing. A bare
 // "don't" is absent too — a PUMA shoe is titled "Don't Run Out Of Steam" —
-// only "don't want", "doesn't have" and their kin refuse what follows.
-const NEG_CUE = /\b(?:not|no|without|except(?:ing)?|excluding|avoid(?:ing)?|nothing|never|minus|sans|isn't|aren't|isnt|arent|(?:don't|dont|do not|wouldn't|wouldnt|would not) (?:want|need|like|care for|fancy)|(?:doesn't|doesnt|does not) (?:have|come with|need)|(?:shouldn't|shouldnt|should not|can't|cant|cannot|mustn't|must not) (?:be|have|come with)|anything but|other than|rather than|instead of|skip(?: the)?|leave out(?: the)?)\b/g;
+// only "don't want", "doesn't have", "don't show me" and their kin refuse what
+// follows. Longer cues come first, so that "not a fan of" is one cue and "fan"
+// is not taken for a refused word.
+const NEG_CUE = new RegExp(String.raw`\b(?:${[
+  String.raw`not (?:really |very |too |that )?(?:a (?:big |huge )?fan of|fond of|keen on|into|interested in|looking for|after|open to|(?:okay|ok|happy|comfortable) with)`,
+  String.raw`(?:do|does|did|would|will|can|could)(?:n't|nt| not) (?:really |even )?(?:want|need|like|love|enjoy|care for|fancy|wear|use|accept|take|buy|go for|stand|tolerate)(?: to (?:see|have|get|wear|buy))?`,
+  String.raw`(?:cannot|can't|cant|won't|wont) (?:wear|use|accept|take|buy|go for|stand|tolerate|do)`,
+  String.raw`(?:don't|dont|do not) (?:make it|do|show|give|send|offer|bring|get|pick|find|recommend|suggest|include|add|list)(?: (?:me|us|him|her|them))?`,
+  String.raw`(?<=\b(?:that|which|(?:sure|as|if) they) )(?:don't|dont|do not) have|(?:don't|dont|do not) (?:come with|come in|contain|include|feature)`,
+  String.raw`(?:does|is|are|should|must|can|would)(?:n't|nt| not) (?:have|come with|come in|be|contain|include|feature|use|need)`,
+  String.raw`(?:cannot|can't|cant) (?:have|be|contain|include|come with|come in)`,
+  String.raw`(?:(?:i'll|i will|i'd|i would|gonna|going to|will|would|hard|easy|big|a) )+pass on`,
+  String.raw`(?:hard|big|firm|strict|absolute) no (?:on|to|for)`,
+  String.raw`no (?:time|use|room|love|patience|interest|desire) (?:for|in)|draw(?:s|ing)? the line at|(?:put|turned) off by|gone off|(?:i'm|i am|he's|she's|we're|is|are) (?:dead |totally |firmly |strongly )?against`,
+  String.raw`(?:not|never)(?: been)?(?: really| much)? (?:one for|big on|sold on|struck on|mad (?:about|on|keen on)|crazy about|wild about|partial to)`,
+  String.raw`(?:had|have|has|having) (?:(?:an?|some|such|nothing but|so much|too much|only) )*(?:(?:bad|awful|terrible|poor) (?:experiences?|luck)|(?:(?:bad|awful|terrible|poor) )*(?:trouble|problems?|issues?|bother|grief)) with`,
+  String.raw`(?:(?:would|will|could|can)(?:n't|nt| not)|cannot|can't|cant|won't|wont) (?:touch|entertain|abide|bear|go near|be (?:seen|caught) dead in|be doing with|deal with)`,
+  String.raw`(?:the )?last thing (?:i|we|he|she|they|my (?:user|client|customer)) wants?(?: is)?`,
+  String.raw`(?:filter|filtering|rule|ruling|screen|screening|leave|leaving|weed) out(?: the)?`,
+  String.raw`(?:steer|steering|stay|staying|keep|keeping) (?:well )?(?:clear|away) (?:of|from)`,
+  String.raw`(?:allergic|averse|opposed) to|(?:sick|tired) of|free (?:of|from)|(?:apart|aside) from`,
+  String.raw`anything but|other than|rather than|instead of|(?:skip|ditch|drop) the|skip|fed up with|(?:i'm|i am|we're|he's|she's) (?:(?:so|totally|just|quite) )*(?:done|finished) with|had enough of`,
+  String.raw`exclude[sd]?|excluding|omit(?:s|ting)?|refuse[sd]?(?: to (?:wear|buy|use|accept|have))?|dislikes?|hates?|except(?:ing)?(?: for)?|avoid(?:s|ing)?`,
+  String.raw`not|no|without|nothing|neither|never|minus|sans|isn't|aren't|isnt|arent`,
+].join('|')})\b`, 'g');
+
+const NEG_NEXT = new RegExp(String.raw`\s${NEG_CUE.source}`);
+
+// The refusal can also come after the value: "leather is a no for me", "with
+// suede ruled out", "zippers are not okay", "wool-free". Read from the front,
+// such a sentence names a value and nothing in front of it says no, so the
+// store used to take the refused value as a requirement.
+const NAMED = String.raw`(?:\s+(?:types?|kinds?|ones?|stuff|things?|items?|styles?|versions?|material|closures?|colou?rs?))?`;
+const SOFTLY = String.raw`(?:(?:just|also|really|definitely|absolutely|simply|strictly|totally|completely|always|very|quite|at all|an?|the|my|our|his|her|their|something|anything|what|first|hard|big|firm|definite|absolute|complete|total|strict|good|right)\s+)*`;
+const WELCOME = String.raw`(?:ok(?:ay)?|fine|good|great|acceptable|accepted|allowed|permitted|suitable|wanted|welcome|desired|desirable|options?|choice|included|shown|considered|thing|style|taste|cup of tea|for (?:me|us|him|her|them|my (?:user|client|customer))|i want|i'm after|i am after|i'm looking for|we want|he wants|she wants|they want|my (?:user|client|customer) wants)`;
+const NEG_AFTER = new RegExp(String.raw`^${NAMED}(?:${[
+  String.raw`\s*(?:is|are|'s|'re|was|(?:would|will|should|must|has to|have to|needs? to|can) be|being)\s+${SOFTLY}(?:no(?:[- ]?go|pe)?(?=\s+(?:for|with|to|from|and|but|or|so|please|thanks|ideally)\b|\s*(?:[,.;:!?—–]|$))|out of the question|out\b(?!\s+(?:of|there|here|now|soon)\b|-)|(?:ruled|left|filtered) out|excluded|avoided|skipped|omitted|off[- ]limits|off the table|deal[- ]?breakers?|unacceptable|unwanted|forbidden|banned|undesirable|unsuitable)`,
+  String.raw`\s*(?:(?:is|are|was|would|will|should|can|could|must)(?:n't|nt| not)|won't|wont|cannot|can't|cant|'s not|'re not)\s+(?:be\s+)?${SOFTLY}${WELCOME}`,
+  String.raw`\s+(?:does|do|will|would)(?:n't|nt| not)\s+(?:really\s+)?(?:work|suit|appeal|cut it|do(?: it)?)`,
+  String.raw`\s+(?:won't|wont)\s+(?:work|do|suit)`,
+  String.raw`\s*(?:is|are)(?:n't|nt| not)\s+(?:going to|gonna)\s+(?:work|do|happen)`,
+  String.raw`\s*(?:is|are)(?:n't|nt| not)(?=\s*(?:[,.;:!?—–]|$))`,
+  String.raw`\s+(?:drives?|drove) (?:me|him|her|us) (?:nuts|mad|crazy|insane|up the wall)|\s+(?:brings?|brought) (?:me|him) out in|\s+(?:does|do)(?:n't|nt| not) agree with|\s+(?:is|are|would be) (?:the last thing|an? (?:turn-?off|nightmare|pain|nuisance))`,
+  String.raw`\s+need not apply|\s+(?:irritates?|bothers?)\b|\s+makes? (?:me|him|my skin) (?:itch|sweat)|\s+gives? (?:me|him) (?:a rash|hives)`,
+  String.raw`\s+(?:(?:has|have|to|must|should) (?:been|be)\s+)?(?:(?:ruled|left|filtered|screened|taken) out|excluded|omitted|avoided|not (?:being )?${SOFTLY}${WELCOME}|off the table|off[- ]limits|unacceptable|unwanted|forbidden)`,
+  String.raw`\s*[,?!:=—–-]?\s*(?:(?:no thanks|no thank you|no way|hard pass(?! on))\b|(?:nope|nah|please no|no)(?=\s*(?:[,.;:!?—–]|$)))`,
+].join('|')})(?:\s+(?:for|with|to|by)\s+(?:me|us|him|her|them|my (?:user|client|customer)))?(?:\s+(?:entirely|completely|altogether|at all|either|please|thanks|though))*(?![a-z])`);
+// "It doesn't have to be leather", "leather is not a must", "I don't care if it
+// is leather": neither a requirement nor a refusal. The clause is set aside, up
+// to where the request goes on: "... so casual pants are fine", "... as long as
+// it's a black hoodie", "... just a plain tie".
+const ASIDE = String.raw`[^,.;:!?—–]*?(?=\s*(?:[,.;:!?—–]|\b(?:but|and|so|because|since|though|although|as long as|just|only|with this|(?:i|we) (?:want|need))\b|$))`;
+const NOT_NEEDED = [
+  String.raw`\b(?:(?:it|this|that|they|which)\s+)?(?:(?:doesn't|doesnt|does not|don't|dont|do not) (?:have|need) to|needn't|need not(?! apply)|not necessarily|no need (?:for (?:it|them) )?to)\b(?: be)?${ASIDE}`,
+  String.raw`\bnot (?:just|only) (?:any|an?)\b`,
+  // "Not sure if you have leather suspenders" asks for leather suspenders.
+  String.raw`\b(?:(?:i'm|i am|we're|we are|he's|she's|my (?:user|client|customer) is)\s+)?not (?:quite |really |entirely |too )?(?:sure|certain)\b(?!\s+(?:(?:if|whether|that)\s+)?(?:you|they|the (?:shop|store))\b)${ASIDE}`,
+  String.raw`\b(?:there's |there is )?no need (?:for|of) (?!it\b|them\b)${ASIDE}`,
+  String.raw`\b(?:(?:i|we|he|she|they|it|my (?:user|client|customer))\s+)?(?:(?:doesn't|doesnt|does not|don't|dont|do not) (?:really )?(?:care|mind|matter)|(?:am|is|are) not (?:bothered|fussed)) (?:if|whether)\b${ASIDE}`,
+].map((re) => new RegExp(re, 'g'));
+const NOT_A_MUST = new RegExp(String.raw`^${NAMED}\s*(?:(?:is|are|would be)(?:n't|nt| not)|'s not|not)\s+(?:(?:an?|absolutely|strictly|really|that)\s+)*(?:must(?:[- ]have)?|necessary|required|requirement|needed|essential|important|mandatory|optional)\b|^${NAMED}\s+(?:is |are )?optional\b`);
+// Not the "Free" of a name: "nylon Free Soldier pants", "fleece Free Country jacket".
+const VALUE_FREE = /^[- ]free(?![a-z-])(?!\s+(?:size|shipping|returns?|delivery|gift|engraving|soldier|country|people|fly|rn|run|trainer|hiker|\d))/;
+// "We had the velcro kind before and it just wasn't for us, so not that again."
+const TRIED = /\b(?:i|we|he|she|they)(?:'ve|'d| have| had)? (?:had|tried|bought|owned|worn|wore)(?: (?:the|an?|some|those))?\s+$/;
+const NOT_AGAIN = new RegExp(String.raw`^${NAMED}[^.;:!?—–]{0,60}?\b(?:(?:it|they|that|those)\s+(?:(?:just|really|simply)\s+)*(?:was|were|did|is|are|does|do)(?:n't|nt| not)\s+(?:for|work|suit|last|hold)|not (?:that|those|it|this|them)? ?again|never again)\b(?:[^,.;:!?—–]*\bagain)?`);
+// "Don't show me anything that isn't leather": two refusals that add up to a
+// requirement.
+const DOUBLE_REFUSAL = new RegExp(String.raw`\b(?:${CANNOT}|not|never|nothing|without)(?:\s+(?:to|want|accept|wear|take|buy|show|give|send|offer|bring|recommend|suggest|consider|see|settle|go|look|looking|interested|open|for|in|with|at|be|have|need|like|me|us|him|her|them|it|really|even|ever|i|do|get|use|into|after))*\s+(?:anything|something|any(?: \w+)?|ones?)\s+(?:but|else than|other than|except(?: for)?|besides|apart from|aside from|(?:that|which)(?:(?:'s| is) not| isn't| aren't| are not)|without)\s+$|\b(?:can't|cant|cannot|won't|wont|couldn't) (?:do|go|live|manage|be) without\s+$`);
+// "Leave leather out of it", "if it is leather, I'm not interested". No "keep":
+// a jacket that keeps the rain out is a waterproof one.
+const TAKE_OUT = /\b(?:leave|leaving|count|counting|rule|ruling|filter|filtering|screen|screening|cross|crossing|take|taking|strike)(?: (?:the|any|all))?\s+$/;
+const OUT = new RegExp(String.raw`^${NAMED}\s+(?:out|off|away|aside)\b(?:\s+(?:of |from )?(?:the |my |this |your )?(?:list|it|results|search|equation|picture|options))?`);
+const IF_IT_IS = /\bif (?:it|they|there|that)(?:'s|'re| is| are| has| have| says| say| comes in| come in)?(?: (?:made (?:of|from|with)|got|any|an?|in|with))*\s+$/;
+const THEN_NO = new RegExp(String.raw`^${NAMED},?\s*(?:then\s+)?(?:(?:i'm|i am|we're|we are|he's|he is|she's|she is|my (?:user|client|customer) is) (?:not interested|out)|(?:(?:i|we|he|she|they|my (?:user|client|customer))\s+)?(?:${CANNOT})\s+(?:want|need|buy|take|like|wear) (?:it|them|that|those)|(?:just |please )*(?:forget (?:about )?(?:it|them)|skip (?:it|them)|leave (?:it|them)(?: out)?)|no (?:thanks|deal|sale)|(?:i'll |i will )?pass)\b`);
+// Said before a value, these take the requirement off without refusing it.
+const ALSO_FINE = /\b(?:not (?:only|just)|(?:(?:i|we|he|she|they|my (?:user|client|customer))\s+)?(?:don't|dont|do not|doesn't|doesnt|does not) mind(?: (?:an?|some|the|having|wearing|if (?:it's|it is|they're)))*)\s+$/;
+const DOUBLE_NO = /\b(?:(?:any|every)(?:thing|one)?|all)\s+(?:but|except(?: for)?|other than|apart from|aside from|besides|that(?:'s| is|'s| are) not|not)\s+$/;
+const NONE_BUT = /\b(?:nothing|none|no other \w+)\s+(?:but|except(?: for)?|other than|besides)\s+(?=[a-z])/g;
 
 // "no" bound to a feature name, hyphen or not: no-show socks, no-iron shirts.
 const NO_FEATURE = new Set(['show', 'iron', 'tie', 'slip', 'sweat', 'wrinkle']);
@@ -215,16 +329,86 @@ const FACET_WORD = Object.entries(FACET_WORDS)
   .flatMap(([facet, words]) => words.map((w) => [w, facet]))
   .sort((a, b) => b[0].length - a[0].length);
 const WORD = `(${FACET_WORD.map(([w]) => escapeRe(w)).join('|')})`;
+// Who is speaking, and about whom: an agent says "my user has no preference".
+const WHO = String.raw`(?:(?:i|we|he|she|they|there|(?:my|the) (?:user|client|customer|friend|husband|boyfriend|partner|brother|dad|son))(?:'m|'re|'s|'ve| am| are| is| have| has| had)?(?: got)?\s+)?`;
+const FOR_WHOM = String.raw`(?:\s+(?:for|to|with|by)\s+(?:me|us|him|her|them|my (?:user|client|customer)))?`;
+const ON = String.raw`(?:on|about|by|for|regarding|as to|as for|to|with|in terms of|with regard to|with respect to|when it comes to|concerning|over)`;
+const WISH = String.raw`(?:(?:particular|special|specific|strong|real|fixed|set|clear|firm)\s+)*(?:preferences?|requests?|requirements?|restrictions?|constraints?|limits?|opinions?|needs?|concerns?|views?|feelings?|thoughts?)`;
+const EASY = String.raw`(?:(?:totally|completely|pretty|very|really|quite)\s+)*(?:open|flexible|easy|easygoing|not (?:too |very |really |that |at all )?(?:fussy|fussed|bothered|picky|particular|strict|concerned|worried|choosy))`;
 const NOPREF = [
-  String.raw`\b(?:any|whatever|either)\s+(?:kind of\s+|sort of\s+|type of\s+)?WORD\s+(?:is fine|is ok|is okay|works|will do|would do|is good)\b`,
-  String.raw`\b(?:i )?(?:don't|dont|do not|doesn't|does not) (?:care|mind) (?:about |what |which |the )?(?:the )?WORD\b`,
-  String.raw`\b(?:the )?WORD (?:doesn't|doesnt|does not|don't|dont) matter\b`,
-  String.raw`\bno preference (?:on|for|about|regarding|as to) (?:the )?WORD\b`,
-  String.raw`\b(?:not (?:fussy|bothered|picky|particular)|open|flexible|easy) (?:about|on|regarding) (?:the )?WORD\b`,
-  String.raw`\b(?:any|whatever) WORD\b(?! of\b)`,
+  String.raw`\b(?:any|whatever|either|all)\s+(?:kind of\s+|sort of\s+|type of\s+)?WORD\s+(?:(?:is|are|would be)\s+)?(?:also\s+)?(?:fine|ok|okay|good|acceptable|works?|will do|would do|goes)\b${FOR_WHOM}`,
+  String.raw`\b${WHO}(?:don't|dont|do not|doesn't|doesnt|does not) (?:really )?(?:care|mind) (?:about |what |which |the )*WORD\b`,
+  String.raw`\b(?:the )?WORD (?:really |just )?(?:doesn't|doesnt|does not|don't|dont|do not|won't|will not) (?:really )?(?:matter|make (?:a |any )?difference)\b${FOR_WHOM}`,
+  String.raw`\b(?:the )?WORD (?:makes?|has|have|is of|are of) no (?:difference|importance|consequence)\b${FOR_WHOM}`,
+  String.raw`\b(?:the )?WORD (?:is|are)(?:n't|nt| not) (?:(?:that|so|very|really|all that|too|an?|something|of|any)\s+)*(?:important|importance|concern|priority|factor|issue|problem|deal|deal[- ]?breaker|relevant|critical|crucial|essential|necessary)\b${FOR_WHOM}`,
+  String.raw`\b(?:the )?WORD (?:(?:is|are) )?(?:unimportant|irrelevant|immaterial|flexible|negotiable|optional|unspecified|unrestricted|unconstrained|not (?:specified|fixed|restricted|important)|neither here nor there)\b`,
+  String.raw`\b(?:the )?WORD (?:can|may|could) (?:vary|differ)\b`,
+  String.raw`\b(?:it )?(?:doesn't|doesnt|does not) (?:really )?matter (?:about |what |which |the )*WORD\b(?:\s+(?:it is|it has|they are))?`,
+  String.raw`\b${WHO}(?:couldn't|could not|can't) care less (?:about |what |which |the )*WORD\b`,
+  String.raw`\b(?:(?:don't|dont|do not) (?:worry|fuss|bother|stress|ask)(?: (?:me|us))? (?:about|over|with)|surprise me (?:on|with)|you (?:can |may )?(?:choose|pick|decide)(?: on)?|your (?:call|choice|pick) (?:on|of|for)|(?:i'll|i will|we'll) leave) (?:the |any |which |what )*WORD\b(?:\s+(?:up )?to you)?`,
+  String.raw`\b(?<!\b(?:no|not|any|without) )WORD of any (?:kind|sort|type)\b`,
+  String.raw`\bno (?:particular |strong |specific |special )?WORD (?:preference|requirement|restriction|constraint)s?\b`,
+  String.raw`\b(?:the )?WORD (?:is|are|can be|could be|may be) (?:(?:totally|completely|entirely|really|just)\s+)*(?:unimportant|irrelevant|flexible|open|negotiable|optional|whatever|anything|up to (?:you|the (?:store|shop))|your (?:call|choice|pick))\b`,
+  String.raw`\bWORD[- ]wise\b,?(?:\s+(?!and\b|but\b)[a-z']+){0,6}?\s+(?:open|flexible|easy|whatever|anything|preference|fine|matter|care|picky|fussy)\b(?:\s+to anything|\s+with anything|\s+at all)?`,
+  String.raw`\b(?:regardless|irrespective) of (?:the |what |which )*WORD\b`,
+  String.raw`\bno matter (?:the |what |which )*WORD\b(?:\s+(?:it is|it has|is))?`,
+  String.raw`\b(?:whatever|whichever) (?:the )?WORD\b(?:\s+(?:may be|might be|it is|is|you have))?(?! of\b)`,
+  String.raw`\b${WHO}(?:(?:placed?|set|given|expressed|stated|specified)\s+)?no ${WISH}(?: whatsoever| at all)? ${ON} (?:the |what |which )*WORD\b`,
+  String.raw`\b(?!with )${ON} (?:the )?WORD,? (?:${WHO}(?:(?:have|has)\s+)?no ${WISH}|(?:i'm|i am|we're|we are|he's|he is|she's|she is|they're|they are|my (?:user|client|customer)(?:'s| is)) ${EASY}|anything (?:goes|is fine|works)|whatever(?: is fine| works)?)\b(?:\s+to anything)?`,
+  String.raw`\b${WHO}(?:(?:need|needs|want|wants)\s+)?no (?:particular|specific|special|preferred|fixed) WORD\b(?:\s+(?:in mind|needed|required|preferred|specified))?`,
+  String.raw`\b(?:there is |there's )?no need to (?:filter|sort|narrow|search|worry|ask|bother|check|look)(?:\s+(?:me|us|it|them|this|down))?(?:\s+(?:by|on|about|for|at|with))? (?:the |any )?WORD\b`,
+  String.raw`\b${WHO}${EASY} (?!(?<=\beasy )(?:to|for|by)\b)${ON} (?:the |any |whatever |whichever |all )?WORD\b`,
+  String.raw`\b(?:the )?WORD\s?[:=] ?(?:any|anything|whatever|no preference|none|open|flexible)\b`,
+  String.raw`\bWORD any(?=\s*(?:[,.;:!?]|$))`,
+  String.raw`\b${WHO}(?:(?:happy|fine|okay|ok|good|cool|open|comfortable) (?:with|to) )?(?:any|whatever) WORD\b(?! of\b)`,
 ].map((re) => new RegExp(re.replace('WORD', WORD), 'g'));
 
+// A facet word and a shrug in one clause: "I shan't lose any sleep over the
+// sleeve", "all material options ok". The patterns above take the usual wording
+// exactly; this takes the rest, unless the word is part of a value ("short
+// sleeve"). "Kind" and "type" are left out: they turn up in any sentence.
+const LOOSE_WORDS = FACET_WORD.filter(([w]) => !['kind', 'type'].includes(w));
+const SHRUG = new RegExp(String.raw`\b(?:${[
+  String.raw`(?:${CANNOT}|shan't|haven't|hasn't|have not|has not|not|no|never)\b(?:\s+[a-z']+){0,4}?\s+(?:matters?|care(?! for\b)|mind|bother(?:ed)?|fuss(?:ed|y)?|picky|particular|important|concern(?:ed)?|worr(?:y|ied)|preferences?|sleep|difference|odds|thought|considered|filter|limit|restrict|sort|relevant|strict|choosy|opinions?)`,
+  String.raw`makes? no (?:odds|difference)|all (?:the same|one)(?: to)?|either way|one way or (?:the other|another)|neither here nor there`,
+  String.raw`whatever|whichever|any(?:thing| ?one)?(?: at all)? (?:goes|is fine|is ok(?:ay)?|will do|works)|(?:be|to|(?<!\bgo(?:es)? )with) anything|any old`,
+  String.raw`(?:i'm|i am|we're|we are|he's|she's|they're) (?:open|flexible|easy|relaxed)|(?:open|flexible) (?:on|about|to)`,
+  String.raw`(?:up )?to (?:you|your (?:discretion|judge?ment|taste|choice))|you (?:can |could |may )?(?:go ahead and |just )?(?:choose|pick|decide)|surprise me`,
+  String.raw`(?<!\b(?:not|non|never)[- ])(?:irrelevant|unimportant|immaterial|negotiable|unspecified|optional)`,
+  String.raw`(?:all|any|every) (?:${LOOSE_WORDS.map(([w]) => escapeRe(w)).join('|')})(?:\s+[a-z']+){0,3}?\s+(?:ok(?:ay)?|fine|welcome|good|acceptable)`,
+].join('|')})\b`);
+const LOOSE = new RegExp(String.raw`\b(${LOOSE_WORDS.map(([w]) => escapeRe(w)).join('|')})\b`, 'g');
+
 const FILLER = [
+  // Everything here is menswear. "Men's" was required of the title and left
+  // out every product whose title says "Mens".
+  /\b(?:for )?(?:men's|men)\b/g,
+  // Greetings, thanks and the words around a request.
+  /\bgood (?:day|morning|afternoon|evening)\b/g,
+  // KEEN makes shoes; "keen for" does not, "boots by Keen for my dad" does.
+  /\bkeen (?:for|to)\b(?! (?:my|his|her|our|him|me|us|dad|men|women)\b)/g,
+  /\b(?:thanks|thank you|thx) (?:in advance|so much|very much|a lot|a bunch)\b|\bmany thanks\b|\bmuch (?:appreciated|obliged)\b/g,
+  /\bin the market for\b|\bon the (?:lookout|look-out|look) for\b|\bpoint (?:me|us) (?:to|toward|towards|at)\b/g,
+  /\b(?:products?|items?|listings?|options?|results?|anything|something) (?:matching|that match(?:es)?)\b|\bmatching (?:this|these|the following)\b/g,
+  /\b(?:search|query|task|request|find|wanted|item|product)\s?:/g,
+  /\bif you(?:'ve got| have) (?:any|it|one|them|some)\b|\bin (?:your|the) (?:store|shop|catalog(?:ue)?|inventory|stock|collection|range)\b/g,
+  /\b(?:on behalf of|for) (?:my|the|a) (?:user|client|customer)\b/g,
+  /\b(?:i|we|he|she|they|my (?:user|client|customer))(?:'d| would)? (?:love|like) to (?:see|find|get|have|buy|order|request|purchase)\b/g,
+  /\b(?:can|could|may|might) (?:i|we) (?:please )?(?:see|have|get|order|take a look at)\b/g,
+  /\blet (?:me|us) (?:know|see)(?: (?:if|what|whether|which))?\b/g,
+  /\b(?:the |an? )?(?:essential|key|main|important|required) (?:feature|requirement|point|thing)s?(?: (?:being|is|are))?\b/g,
+  /(?<!\blife )\b(?:is|are|be) (?:essential|required|mandatory|important|fine|good|perfect|ideal)\b/g,
+  /\b(?:do|does|if|whether) (?:you|they|the (?:shop|store)) (?:guys |folks |also |currently |happen to )*(?:have|sell|carry|stock|offer)\b/g,
+  /\b(?:my|our) (?:brother|dad|father|son|husband|boyfriend|friend|partner|uncle|grandpa|grandfather|nephew|colleague|coworker|boss)(?:'s)?\b/g,
+  /\b(?:to|for me to|for him to) wear\b/g,
+  /\b(?:special|specific|particular) (?:request|requirement|preference|need)s?\b/g,
+  /\b(?:that |which |anything that |whatever )?(?:would |will |should )?works? (?:for|with) (?:me|us|him|her|them|my (?:user|client|customer))\b/g,
+  /\bprice range\b/g,
+  /\bfilter(?:ed|ing)? (?:for|by|on|to)\b|\bcheck (?:the |your )?(?:catalog(?:ue)?|store|shop|stock|inventory|shelves|range)\b/g,
+  /\b(?:return|list|show|display) (?:(?:all|the|your|only|matching) )*(?:match(?:es)?|results?|options?|products?|items?)\b/g,
+  /\bin the (?:description|title|listing|details|specs?)\b|\b(?:an? )?(?:absolute |definite )?must(?:[- ]have)?\b/g,
+  /\b(?:as|it's|it is|this is|for) (?:an? )?(?:(?:birthday|christmas|anniversary|graduation|wedding) )?(?:gift|present)s?\b/g,
+  /\bfor (?:dad|father|grandpa|hubby|him|himself|myself|me|us)\b/g,
   // "I don't care about the brand": whatever the noun, the phrase is not a
   // requirement. Facets are caught above, before this runs.
   /\b(?:i )?(?:don't|dont|do not) (?:care|mind) (?:about |which |what )?(?:the )?[a-z]+\b/g,
@@ -233,15 +417,47 @@ const FILLER = [
   /\b(?:i|we)\s+(?:need|want|would like|'d like|am after|require|could use)\b/g,
   /\b(?:can|could|would|will) you\s+(?:please\s+)?(?:find|show|recommend|suggest|get|help me find)(?: me| us)?\b/g,
   /\b(?:find|show|get|recommend|suggest|give)\s+(?:me|us)\b/g,
-  /\bdo you (?:have|sell|carry|stock)\b/g,
   /\b(?:please|thanks|thank you|hey|hi|hello)\b/g,
   /\bfor (?:my|a|the|his) (?:brother|dad|father|son|husband|boyfriend|friend|partner|uncle|grandpa|grandfather|nephew|colleague|coworker|boss|him|himself)(?:'s)?\b/g,
   /\b(?:as a |for a |for his |for my )?(?:birthday|christmas|anniversary|graduation|father'?s day|wedding)(?: gift| present)?\b/g,
   /\b(?:as a )?(?:gift|present) for\b/g,
   /\b(?:something|anything|some|a few|a couple of|a pair of|pair of)\b/g,
   /\b(?:that is|that's|which is|ones? that (?:is|are)|you have|you've got|you sell|you carry|in stock|ones?)\b/g,
-  /\b(?:what about|how about|any chance (?:you have|of)|help me (?:pick|find|choose)|would be (?:great|nice|perfect)|ideally|if possible)\b/g,
+  /\b(?:what about|how about|any chance (?:you have|of)|help me (?:to )?(?:pick|find|choose)|would be (?:great|nice|perfect)|ideally|if possible)\b/g,
 ];
+
+// Words that carry a request and describe no product, though a few titles
+// happen to contain them ("Field Pass", "Strap Only"). Left in, one of them
+// is required of the title and empties the shelf. A word stays when some title
+// has it right next to the same neighbour: "members only", "guy harvey".
+const TALK = new Set(`user users client customer behalf request requests requested asked asks asking following
+  passing message whether wondering wonder kindly appreciate appreciated grateful suggestion suggestions
+  recommendation recommendations available stock know let tell see view seek seeking search seller sir madam
+  dear greetings afternoon sorry trouble excuse order buying purchase offer choose pick take give keep use
+  got guys guy folks lot much lots only also too else sure absolutely definitely part being feature limit
+  wanted prefer hope happy glad should may might could does did who into way other people idea question first come comes
+  pass anything nothing everything fine nor many after before today tonight tomorrow always ever enough again
+  when now already still end ends next better seen right welcome forward bit guest guests sound sounds
+  `.trim().split(/\s+/));
+function dropTalk(s, catalog) {
+  const words = [...s.matchAll(/[a-z0-9][a-z0-9'-]*/g)].map((m) => ({ w: m[0], at: m.index, end: m.index + m[0].length }));
+  const inTitles = (a, b) => {
+    if (!a || !b || s.slice(a.end, b.at) !== ' ') return false;
+    // "The" and "am" are not indexed, and "INTO THE AM" is a brand all the same.
+    if (catalog.brandPairs.has(`${a.w} ${b.w}`)) return true;
+    const [x, y] = [a, b].map((t) => catalog.postings.get(stem(t.w)) ?? []);
+    const both = new Set(x);
+    const pair = new RegExp(`(?:^|[^a-z0-9])${escapeRe(a.w)}[^a-z0-9]{1,3}${escapeRe(b.w)}(?:[^a-z0-9]|$)`, 'i');
+    return y.some((i) => both.has(i) && pair.test(catalog.items[i].t));
+  };
+  // "It's", "I'll", "don't": split at the apostrophe they looked like words of a title.
+  let out = s.replace(/\b(?:(?:i|it|he|she|we|you|they|that|there|here|what|who|where|how|let)'(?:s|ll|d|re|ve|m)|(?:do|does|did|is|are|was|were|have|has|had|would|could|should|must|need|ca|wo|sha)n't)\b/g, (m) => ' '.repeat(m.length));
+  words.forEach((x, i) => {
+    if (!TALK.has(x.w) || inTitles(words[i - 1], x) || inTitles(x, words[i + 1])) return;
+    out = `${out.slice(0, x.at)}${' '.repeat(x.w.length)}${out.slice(x.end)}`;
+  });
+  return out;
+}
 
 // "for work" is not a search for the word "work". A setting the shopper
 // mentions is turned into ranking hints — words that lift products written for
@@ -257,9 +473,26 @@ const CONTEXT = [
   [/\bfor (?:travel|traveling|travelling|a trip|flights?)\b/g, 'travel'],
   [/\bfor (?:school|college|campus)\b/g, 'casual'],
 ];
+// "Shoes for work" names a setting, "looking for work boots" names the boots.
+const ASKING = /\b(?:look|looking|filter|filtering|search|searching|shopping|hunting|ask|asked|asking)\s+$/;
+
+// Chat spelling and the noises of thinking aloud, put into plain words first so
+// that every rule below needs one spelling only.
+const PLAIN = [
+  // Not the "um" of "no-see-um", which is a sock and a mesh, nor the "mm" of "41 mm".
+  [/,?\s*(?<!\bsee[ -])\b(?:u+m+|u+h+|e+r+m*|eh|h+m+|(?<!\d\s?)mm+)\b,?/g, ' '],
+  [/\bidc\b/g, "i don't care"], [/\bidm\b/g, "i don't mind"], [/\bnothin\b/g, 'nothing'], [/\banythin\b/g, 'anything'],
+  [/(?<![.\w])u(?![.\w])/g, 'you'], [/\bur\b/g, 'your'], [/\bpl[sz]\b/g, 'please'], [/\bthx\b/g, 'thanks'], [/\btho\b/g, 'though'],
+  [/\b(?:cuz|cos|coz)\b/g, 'because'], [/(?<=\s)'?bout\b/g, 'about'], [/\brly\b/g, 'really'], [/\bdefs?\b/g, 'definitely'],
+  [/\blookin\b/g, 'looking'], [/\btryna\b/g, 'trying to'], [/\bw\/o\b/g, 'without'], [/\bim\b/g, "i'm"], [/\bive\b/g, "i've"],
+];
 
 export function parseRequest(text, catalog) {
-  let s = ` ${(text || '').toLowerCase().replace(/\s+/g, ' ')} `;
+  const plain = PLAIN.reduce((t, [from, to]) => t.replace(from, to), (text || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' '));
+  let s = ` ${plain.replace(/_/g, ' ')
+    .replace(/\bgo ahead and /g, '')
+    // "any color but black" refuses black and leaves the rest open
+    .replace(/\b((?:any|every|all) (?:colou?rs?|materials?|fabrics?|styles?|fits?|closures?|kinds?|types?)) (?:but|besides) /g, '$1 except ').replace(/=(?=\S)/g, '= ').replace(/\s+/g, ' ')} `;
   const out = {
     constraints: {}, exclude: {}, excludeTerms: [], budget: null, sort: 'relevance',
     optional: [], ignored: [], conflicts: [], noPreference: [], claims: [],
@@ -283,6 +516,11 @@ export function parseRequest(text, catalog) {
     s = `${s.slice(0, at)}${' '.repeat(end - at)}${s.slice(end)}`;
   };
 
+  // "Hunting for a belt" is not a hunting belt, and politeness refuses nothing.
+  pass = 'request';
+  for (const m of [...s.matchAll(/\bif (?:it is|it's|that is|that's) not (?:too much |a |any )?(?:trouble|bother|problem|hassle|imposition)(?: for you)?\b|\bif you (?:don't|do not|wouldn't|would not) mind\b|\bif you please\b|\bno (?:rush|hurry|worries|trouble|bother|problem(?! with))\b/g)]) blank(m.index, m.index + m[0].length);
+  for (const m of [...s.matchAll(/(?<=^\s*|[,.;:!?]\s*|\b(?:i'm|i am|we're|we are|he's|she's|is|are|been|still|just|also)\s)hunting (?:around )?for\b(?! (?:deer|elk|moose|ducks?|geese|turkeys?|hogs?|boar|bears?|rabbits?|pheasants?|quail)\b)|\bon the hunt for\b/g)]) blank(m.index, m.index + m[0].length);
+
   // What the person waved through, before anything else can read the words.
   pass = 'no preference';
   for (const re of NOPREF) {
@@ -290,24 +528,73 @@ export function parseRequest(text, catalog) {
     let m;
     while ((m = re.exec(s))) {
       const facet = FACET_WORD.find(([w]) => w === m[1])?.[1];
+      // "The sole is flexible" describes the shoe.
+      if (['sole', 'material'].includes(facet) && /\bflexible$/.test(m[0])) { re.lastIndex = m.index + 1; continue; }
       if (facet && !out.noPreference.includes(facet)) out.noPreference.push(facet);
       blank(m.index, m.index + m[0].length);
       re.lastIndex = m.index + 1;
     }
   }
 
+  const values = findForms(s, catalog.facetValues, catalog.facetForms).filter((h) => h.facet !== 'pocket');
+  for (const m of [...s.matchAll(LOOSE)]) {
+    const [at, end] = [m.index, m.index + m[0].length];
+    const facet = LOOSE_WORDS.find(([w]) => w === m[1])[1];
+    if (out.noPreference.includes(facet) || s.slice(at, end) !== m[0] || values.some((h) => at < h.end && h.at < end)) continue;
+    // "I don't care what pocket": here "care" is the verb.
+    if (m[1] === 'care' && /(?:n't|nt|not|never|really)\s+$/.test(s.slice(0, at))) continue;
+    const from = lastClause(s.slice(0, at));
+    const rest = s.slice(end).search(/[,.;:!?—–]|\s(?:and|but|so|because|since|though|although)\s/);
+    const to = rest === -1 ? s.length : end + rest;
+    let shrug = s.slice(from, to).match(SHRUG);
+    // "Pockets, I'm open to anything" asks for pockets; "on the pocket, you pick" does not.
+    const alone = facet !== 'pocket' || /\b(?:the|on|about|for|regarding|far as)\s+$/.test(s.slice(from, at));
+    if (!shrug && alone && /^[\s,.;:!?—–]*(?:(?:and|so|oh|as|far|on|for|about|with|regarding|the|is|are|goes|concerned)[,\s]+)*$/.test(`${s.slice(from, at)} ${s.slice(end, to)} `)) {
+      const next = s.slice(to + 1).search(/[.;:!?—–]|,(?=[^,]*$)|$/);
+      const more = s.slice(from, to + 1 + next).match(SHRUG);
+      if (more) shrug = more;
+    }
+    if (!shrug) continue;
+    // "Whatever jackets you have in a soft fabric", "pockets, I don't care about the
+    // brand": something else stands next to the shrug, and that is what it is about.
+    const [open, close] = [from + shrug.index, from + shrug.index + shrug[0].length];
+    const beside = open < at ? s.slice(close, at) : `${s.slice(end, open)} ${s.slice(close).match(/^\s+(?:about|on|over) (?:the )?[a-z]+/)?.[0] ?? ''}`;
+    if (tokenize(beside).some((t) => !TALK.has(t) && (catalog.postings.get(t)?.length ?? 0) > 12)) continue;
+    out.noPreference.push(facet);
+    blank(Math.min(at, from + shrug.index), Math.max(end, from + shrug.index + shrug[0].length));
+  }
+
   pass = 'budget';
   // Budget first: "not over $50" is a ceiling, not a refusal.
-  for (const [re, fn] of BUDGET_RULES) {
+  for (const [re, fn, turns] of BUDGET_RULES) {
     let m;
     while ((m = re.exec(s))) {
-      const next = fn(...m.slice(1));
+      let next = fn(...m.slice(1)), from = m.index;
+      // "I would not wish to part with more than 26 dollars": a refusal earlier
+      // in the clause turns the comparison round, if only words about paying stand
+      // between the two.
+      if (turns) {
+        const clause = lastClause(s.slice(0, m.index));
+        const no = [...s.slice(clause, m.index).matchAll(NO_WORD)].at(-1);
+        const between = no ? s.slice(clause + no.index + no[0].length, m.index) : '';
+        // "Leather is not okay, ... over $100" and the same without the comma:
+        // that "not" has a value of its own.
+        const at = no ? clause + no.index : 0, back = Math.max(0, at - 40);
+        const spoken = no && findForms(s.slice(back, at), catalog.facetValues, catalog.facetForms, ALSO).some((h) => {
+          const own = s.slice(back + h.end).match(NEG_AFTER);
+          return own && back + h.end + own[0].length > at;
+        });
+        if (no && !spoken && PAYING.test(between)) {
+          next = { min: next.max, max: next.min };
+          from = clause + no.index;
+        }
+      }
       const previous = out.budget ?? { min: null, max: null };
       out.budget = {
         min: next.min == null ? previous.min : previous.min == null ? next.min : Math.max(previous.min, next.min),
         max: next.max == null ? previous.max : previous.max == null ? next.max : Math.min(previous.max, next.max),
       };
-      blank(m.index, m.index + m[0].length);
+      blank(from, m.index + m[0].length);
     }
   }
   if (out.budget?.min != null && out.budget?.max != null && out.budget.min > out.budget.max) {
@@ -342,6 +629,8 @@ export function parseRequest(text, catalog) {
     let m;
     while ((m = re.exec(s))) {
       if (/\b(?:not|no|never|isn't|aren't|nothing)\s+$/.test(s.slice(0, m.index))) continue;
+      if (ASKING.test(s.slice(0, m.index))
+        && (/^for (?:work|business)$/.test(m[0]) || findForms(m[0], catalog.facetValues, catalog.facetForms).length)) continue;
       blank(m.index, m.index + m[0].length);
       if (!hints.includes(hint)) hints.push(hint);
     }
@@ -355,17 +644,116 @@ export function parseRequest(text, catalog) {
   // all. A multi-word value that starts inside the window is taken whole, so
   // "no big and tall" is not cut at its own "and".
   pass = 'refusal';
+  const refuse = (facet, value, span) => {
+    const list = (out.exclude[facet] ??= []);
+    if (!list.includes(value)) list.push(value);
+    // The refused word itself is banned from titles too, so "no laces"
+    // also drops a boot the catalogue never recorded as lace-up but whose
+    // title says so. Single words only: banning "big" and "tall" for "no
+    // big and tall" would take a Big Logo hoodie with them, and "short-sleeve"
+    // would take every sleeve.
+    if (/^[a-z]+$/.test(span)) {
+      for (const word of tokenize(span).filter((t) => catalog.postings.has(t))) ban(word, facetSource(facet, value));
+    }
+  };
+
+  pass = 'not needed';
+  for (const re of NOT_NEEDED) for (const m of [...s.matchAll(re)]) {
+    // "I don't care if the belt is black or brown": either will do, and it is a
+    // belt. Only the shrug goes.
+    const shrug = /\sor\s/.test(m[0]) && m[0].match(/^.*?\b(?:if|whether)\b/);
+    blank(m.index, m.index + (shrug || m)[0].length);
+  }
+  pass = 'refusal';
+
+  // "Nothing but leather" asks for leather. Take the cue, leave the value.
+  for (const m of [...s.matchAll(NONE_BUT)]) blank(m.index, m.index + m[0].length);
+
+  // First the refusals that follow their value, because the "not" inside
+  // "leather is not okay" would otherwise open a window on the words after it.
+  const named = findForms(s, catalog.facetValues, catalog.facetForms, ALSO);
+  for (let i = named.length - 1; i >= 0; i--) {
+    const h = named[i];
+    const before = s.slice(0, h.at), after = s.slice(h.end);
+    const say = s.slice(h.at, h.end).trim();
+    // Two refusals make a requirement: the cue goes, the value stays.
+    const only = before.match(DOUBLE_REFUSAL);
+    if (only) { blank(only.index, h.at); continue; }
+    if (/\bno\s+$/.test(before) && /^\s*,?\s*no (?:deal|sale|buy|purchase)\b/.test(after)) {
+      blank(h.end, h.end + after.match(/^\s*,?\s*no \w+/)[0].length);
+      blank(before.search(/\bno\s+$/), h.at);
+      continue;
+    }
+    const fine = before.match(ALSO_FINE);
+    if (fine) {
+      // "Not only leather but also suede": either will do, so both stay.
+      const list = /^not/.test(fine[0]);
+      pass = 'not needed';
+      blank(fine.index, list ? h.at : h.end);
+      pass = 'refusal';
+      continue;
+    }
+    const taken = before.match(TAKE_OUT) && after.match(OUT);
+    const iff = before.match(IF_IT_IS), then = iff && after.match(THEN_NO);
+    const had = before.match(TRIED), over = had && after.match(NOT_AGAIN);
+    if (taken || then || over) {
+      refuse(h.facet, h.value, say);
+      blank(taken ? before.match(TAKE_OUT).index : (then ? iff : had).index, h.end + (taken || then || over)[0].length);
+      continue;
+    }
+    const spare = after.match(NOT_A_MUST);
+    if (spare) {
+      pass = 'not needed';
+      blank(h.at, h.end + spare[0].length);
+      pass = 'refusal';
+      continue;
+    }
+    // "Non-leather": only for words that are values, "non-slip" is a feature.
+    const non = ['material', 'color'].includes(h.facet) && s.slice(0, h.at).match(/\bnon[- ]$/);
+    if (non) {
+      refuse(h.facet, h.value, s.slice(h.at, h.end).trim());
+      blank(non.index, h.end);
+      continue;
+    }
+    const m = after.match(NEG_AFTER) ?? (['material', 'closure', 'pocket'].includes(h.facet) ? after.match(VALUE_FREE) : null);
+    if (!m) continue;
+    const double = s.slice(0, h.at).match(DOUBLE_NO);
+    if (double) {
+      blank(h.end, h.end + m[0].length);
+      blank(double.index, h.at);
+      continue;
+    }
+    // "Leather or suede is a no": the refusal covers the whole list.
+    let first = i;
+    const link = /^\S*\s*(?:are|'re)\b/.test(m[0]) ? /^\s*(?:,\s*)?(?:or|nor|and)\s+$|^\s*\/\s*$/ : /^\s*(?:,\s*)?(?:or|nor)\s+$|^\s*\/\s*$/;
+    while (first > 0 && link.test(s.slice(named[first - 1].end, named[first].at))) first--;
+    for (const x of named.slice(first, i + 1)) refuse(x.facet, x.value, s.slice(x.at, x.end).trim());
+    blank(named[first].at, h.end + m[0].length);
+    i = first;
+  }
+
   NEG_CUE.lastIndex = 0;
   let cue;
   while ((cue = NEG_CUE.exec(s))) {
     const from = cue.index + cue[0].length;
     if (s[from] === '-') continue;                          // no-show, non-iron
     const tail = s.slice(from);
-    const lead = tail.length - tail.trimStart().length;
-    const ext = tail.trimStart().split(' ').slice(0, 7).join(' ');
+    // "I'm tired of my old wallet", "I don't wear ties often": the person tells
+    // about what they own or do, and asks for the thing they name.
+    if (/(?:\b(?:of|with|in|wear|use|take|stand)|hate[sd]?|dislikes?)$/.test(cue[0]) && /^\s+(?:my|his|her|our|their)\b/.test(tail)) continue;
+    if (/\b(?:wear|use|buy)$/.test(cue[0]) && /^[^,.;:!?—–]*\b(?:often|much|usually|regularly|a lot|every day)\b/.test(tail)) continue;
+    const lead = tail.match(/^[\s:=]*/)[0].length;
+    const ext = tail.slice(lead).split(' ').slice(0, 7).join(' ');
     const first = ext.split(' ')[0] ?? '';
-    const limit = cue[0] === 'no' ? 2 : 5;
-    const stop = ext.search(/[,.;!?—–]|\s-\s|\s(?:and|(?<!anything\s)but)\s|\s(?:not|no|nothing|without|except|excepting|excluding|avoid|avoiding|never|minus|sans|skip|leave|anything|other|rather|instead|don't|dont|doesn't|doesnt|shouldn't|shouldnt|can't|cant|cannot|mustn't|isn't|aren't|isnt|arent|wouldn't|wouldnt)\s/);
+    let limit = 5;
+    if (cue[0] === 'no') {
+      // "no leather or suede", "no long sleeve or collar": the list goes on.
+      const w = ext.split(' '), or = (x) => x === 'or' || x === 'nor';
+      for (limit = 2; or(w[limit - 1]) || or(w[limit]);) limit += or(w[limit]) ? 2 : 1;
+    }
+    let stop = ext.search(/[,.;:!?—–]|\s-\s|\s(?:and|(?<!anything\s)but)\s|\s(?:not|no|nothing|without|except|excepting|excluding|avoid|avoiding|never|minus|sans|skip|leave|anything|other|rather|instead|don't|dont|doesn't|doesnt|shouldn't|shouldnt|can't|cant|cannot|mustn't|isn't|aren't|isnt|arent|wouldn't|wouldnt)\s/);
+    const next = ext.slice(1).search(NEG_NEXT);
+    if (next !== -1 && (stop === -1 || next < stop)) stop = next;
     let win = (stop === -1 ? ext : ext.slice(0, stop)).split(' ').slice(0, limit).join(' ');
     const clause = win.slice(1).search(/\s(?:for|to|so|because|since|as|when|if|while)\s/);
     if (clause !== -1) win = win.slice(0, clause + 1);
@@ -381,22 +769,10 @@ export function parseRequest(text, catalog) {
       const end = Math.min(h.end, rest.length);
       rest = `${rest.slice(0, h.at)}${' '.repeat(end - h.at)}${rest.slice(end)}`;
     }
-    const words = tokenize(rest).filter((t) => catalog.postings.has(t));
+    const words = tokenize(rest).filter((t) => catalog.postings.has(t) && !TALK.has(t));
     if (!hits.length && !words.length) continue;
     for (const word of words) ban(word);
-    for (const h of hits) {
-      const list = (out.exclude[h.facet] ??= []);
-      if (!list.includes(h.value)) list.push(h.value);
-      // The refused word itself is banned from titles too, so "no laces"
-      // also drops a boot the catalogue never recorded as lace-up but whose
-      // title says so. Single words only: banning "big" and "tall" for "no
-      // big and tall" would take a Big Logo hoodie with them, and "short-sleeve"
-      // would take every sleeve.
-      const span = ext.slice(h.at, h.end).trim();
-      if (/^[a-z]+$/.test(span)) {
-        for (const word of tokenize(span).filter((t) => catalog.postings.has(t))) ban(word, facetSource(h.facet, h.value));
-      }
-    }
+    for (const h of hits) refuse(h.facet, h.value, ext.slice(h.at, h.end).trim());
     const endRel = Math.max(win.length, ...hits.map((h) => h.end));
     blank(cue.index, from + lead + endRel);
     NEG_CUE.lastIndex = from + lead + endRel;
@@ -433,6 +809,8 @@ export function parseRequest(text, catalog) {
   out.excludeTerms = [...termSources].filter(([, sources]) => sources.size).map(([word]) => word);
 
   for (const re of FILLER) s = s.replace(re, ' ');
+  // Nobody makes conversation in three words: "guy quiksilver" names a brand.
+  if (((text || '').match(/[a-z0-9]+/gi) ?? []).length > 3) s = dropTalk(s, catalog);
 
   for (const hint of hints) {
     s += ` ${hint}`;
@@ -452,6 +830,10 @@ export class Catalog {
     this.facetForms = payload.facetForms ?? null;
     this.items = payload.items;
     this.byId = new Map(this.items.map((it) => [it.id, it]));
+    this.brandPairs = new Set(this.items.flatMap((it) => {
+      const w = (it.b ?? '').toLowerCase().match(/[a-z0-9][a-z0-9'-]*/g) ?? [];
+      return w.slice(1).map((x, i) => `${w[i]} ${x}`);
+    }));
 
     // Both sides of the match go through the same stemmer. Doing it here
     // rather than in the build script is deliberate: one stemmer, one file,

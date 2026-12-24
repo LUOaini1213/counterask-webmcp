@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { Catalog, decide, parseRequest, POLICY } from '../public/engine.js';
 import { bench } from './bench.mjs';
 import { agentBench } from './agentbench.mjs';
+import { BLIND } from './history.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const OUT = join(ROOT, 'results', 'bench_head.json');
@@ -67,15 +68,15 @@ function parseCaseCount() {
 }
 
 export function measure() {
-  const agent = (n, holdout) => {
-    const r = agentBench({ n, holdout });
+  const agent = (n, set) => {
+    const r = agentBench({ n, set });
     return { summary: r.summary, listening: r.listening };
   };
   const pct = (f) => +(100 * cat.items.filter((i) => i.f[f]?.length).length / cat.items.length).toFixed(1);
   const files = publicFiles();
   return {
     generated_by: 'node scripts/results.mjs',
-    note: 'Seeded (2026). bench = two- or three-word shopper; agentbench = agent-relayed sentences; holdout = phrasings the parser was not tuned on. Sizes are LF-normalised bytes, gzip at the zlib default level.',
+    note: 'Seeded (2026). bench = two- or three-word shopper; agentbench = agent-relayed sentences; holdout = a second set of phrasings, committed together with the rules that read it; blind1 to blind4 = written without sight of the parser (scripts/phrasings_blind.mjs), their first runs are in history.json. Sizes are LF-normalised bytes, gzip at the zlib default level.',
     catalog: {
       items: cat.items.length,
       sha256_lf: createHash('sha256').update(lf(catalogFile)).digest('hex'),
@@ -83,10 +84,11 @@ export function measure() {
       priced_pct: +(100 * cat.items.filter((i) => typeof i.p === 'number' && i.p > 0).length / cat.items.length).toFixed(1),
     },
     bench_400: bench({ n: 400 }).summary,
-    agentbench_400_holdout: agent(400, true),
+    agentbench_400_holdout: agent(400, 'holdout'),
     bench_800: bench({ n: 800 }).summary,
-    agentbench_800: agent(800, false),
-    agentbench_800_holdout: agent(800, true),
+    agentbench_800: agent(800, 'first'),
+    agentbench_800_holdout: agent(800, 'holdout'),
+    agentbench_800_blind: Object.fromEntries(BLIND.map((set) => [set, agent(800, set)])),
     parse_cases: parseCaseCount(),
     examples: Object.fromEntries(EXAMPLES.map((t) => [t, example(t)])),
     size_bytes: {
@@ -116,8 +118,20 @@ export function claims(head, hist) {
   const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   add('first screen: priced share', `only one product in ${words[inN] ?? inN} has a price`);
   add('data: priced share', `Prices exist for one product in ${words[inN] ?? inN}`);
-  add('first screen: agent Hit@10 / Hit@1', `Hit@10 ${r3(a['Hit@10'])} (Hit@1 ${r3(a['Hit@1'])})`);
-  add('first screen: held-out Hit@10', `held-out phrasings the parser was not tuned on, ${r3(h['Hit@10'])}`);
+  // Wording the parser had not met: the first run of each blind set, and the parser of November on the same sentences.
+  const seen = (r) => [r3(r.summary['Hit@10']), pctOf(r.listening.negationInverted), pctOf(r.listening.wavedThroughHeard)];
+  const last = BLIND.at(-1), [now, then] = [seen(hist.blind[last].first_run), seen(hist.blind[last].parser_before)];
+  add('first screen: unseen wording before', `the parser as it stood then (${r3(a['Hit@10'])} on its own sentences) scored ${then[0]} and took ${then[1]} of the refusals for wishes`);
+  add('first screen: unseen wording now', `the current code scores ${now[0]} and ${now[1]} on the same sentences`);
+  BLIND.forEach((set, i) => {
+    const b = set === last ? '**' : '', cells = seen(hist.blind[set].first_run).map((x) => `${b}${x}${b}`).join(' | ');
+    add(`${set} row`, `| ${cells} | ${i ? seen(hist.blind[set].parser_before).join(', ') : 'the same run'} |`);
+  });
+  const today = BLIND.slice(0, -1).map((set) => r3(head.agentbench_800_blind[set].summary['Hit@10']));
+  add('blind sets as regression tests', `the first three sets now score ${today[0]}, ${today[1]} and ${today[2]}, with no refusal taken for a wish`);
+  for (const set of BLIND.slice(0, -1)) {
+    if (pctOf(head.agentbench_800_blind[set].listening.negationInverted) !== '0%') add(`${set} refusals`, `__${set} takes refusals for wishes__`);
+  }
   add('first screen: before and after the parser', `adding the parser raised Hit@10 from ${r3(kw.summary['Hit@10'])} to ${r3(pr.summary['Hit@10'])}; the keyword matcher before it also turned every refusal into a requirement`);
   for (const l of [al, hl]) {
     for (const k of ['negationInverted', 'negationViolatedInTop10', 'budgetViolatedInTop10']) {
@@ -140,10 +154,11 @@ export function claims(head, hist) {
   // Measured section
   add('bench 800', `**Hit@10 ${r3(b['Hit@10'])} · Hit@1 ${r3(b['Hit@1'])} · MRR ${r3(b.MRR)} · ${r2(b.meanTurns)} turns.**`);
   add('agentbench 800', `**Hit@10 ${r3(a['Hit@10'])} · Hit@1 ${r3(a['Hit@1'])} · MRR ${r3(a.MRR)} · ${r2(a.meanTurns)} turns**`);
-  add('agentbench 800 holdout', `Under held-out phrasings: Hit@10 ${r3(h['Hit@10'])} · Hit@1 ${r3(h['Hit@1'])} · MRR ${r3(h.MRR)}`);
+  const u = hist.blind[last].first_run.summary;
+  add('agentbench 800, unseen wording', `On wording it had not seen: Hit@10 ${r3(u['Hit@10'])} · Hit@1 ${r3(u['Hit@1'])} · MRR ${r3(u.MRR)}`);
   const b4 = head.bench_400, h4 = head.agentbench_400_holdout.summary;
   add('npm test gate, keyword', `400 keyword targets give Hit@10 **${r3(b4['Hit@10'])}** and Hit@1 **${r3(b4['Hit@1'])}**`);
-  add('npm test gate, held-out', `400 held-out agent phrasings give Hit@10 **${r3(h4['Hit@10'])}** and Hit@1 **${r3(h4['Hit@1'])}**`);
+  add('npm test gate, second set', `400 agent sentences in the second set of phrasings give Hit@10 **${r3(h4['Hit@10'])}** and Hit@1 **${r3(h4['Hit@1'])}**`);
 
   // Attribute index before/after
   const pre = hist.preIndex, cov = head.catalog.coverage_pct;
@@ -211,7 +226,7 @@ export function checkReadme(readme, head, hist) {
     const want = `(${kwFloor} for keywords, ${f}`;
     if (!flat.includes(want)) failures.push(`npm test floors: README does not say ${JSON.stringify(want)}`);
   }
-  if (agentFloors.length !== 2) failures.push(`npm test runs agentbench ${agentFloors.length} times, expected 2 (plain and held-out)`);
+  if (agentFloors.length !== 2) failures.push(`npm test runs agentbench ${agentFloors.length} times, expected 2 (first and second set)`);
   for (const { what, text } of claims(head, hist)) {
     if (typeof text === 'string') {
       if (!flat.includes(text.replace(/\s+/g, ' '))) failures.push(`${what}: README does not say ${JSON.stringify(text)}`);
@@ -242,6 +257,11 @@ if (process.argv[1]?.endsWith('results.mjs')) {
     if (!existsSync(OUT)) failures.push('results/bench_head.json is missing');
     else if (!sameExceptSizes(fresh, JSON.parse(readFileSync(OUT, 'utf8')))) {
       failures.push('results/bench_head.json does not match a fresh run. Re-run `node scripts/results.mjs` and review the diff.');
+    }
+    // The README calls the last blind set wording the current parser has not met. A changed parser needs a new set.
+    const last = BLIND.at(-1);
+    if (JSON.stringify(fresh.agentbench_800_blind[last]) !== JSON.stringify(hist.blind[last].first_run)) {
+      failures.push(`${last} no longer gives the result of its first run: the parser has changed since. Have a new blind set written and update the README.`);
     }
     failures.push(...checkReadme(readFileSync(join(ROOT, 'README.md'), 'utf8'), fresh, hist));
     for (const f of failures) console.error(`FAIL: ${f}`);

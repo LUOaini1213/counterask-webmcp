@@ -12,15 +12,17 @@ Built for [The WebMCP Challenge](https://webmcp.devpost.com/) (September 2026).
   a rule-based parser that reads budgets, refusals and stated attributes.
 - **Found:** on the same 800 agent-style sentences, adding the parser raised
   Hit@10 from 0.793 to 0.999; the keyword matcher before it also turned every
-  refusal into a requirement. The current code, on a rebuilt index and a changed
-  sentence set, scores Hit@10 0.993 (Hit@1 0.904), and on held-out phrasings the
-  parser was not tuned on, 0.991, with no refusal read as a requirement and no
-  budget broken in the top 10.
+  refusal into a requirement. The parser had been written for those sentences.
+  In December 2026 language models that had never seen it wrote four sets of new
+  ones. On the last set the parser as it stood then (0.993 on its own sentences)
+  scored 0.783 and took 70% of the refusals for wishes. After three rounds of
+  repair the current code scores 0.916 and 25% on the same sentences, which it
+  had not seen either.
 - **Limits:** the parser is regular expressions, not a language model; the
   benchmark shopper is simulated from each product's own record; only one
   product in five has a price. Every figure here is in [`results/`](results/):
-  `npm run check` recomputes the current ones, and
-  `node scripts/history.mjs --check` rebuilds 0.793 and 0.999 from the old commits.
+  `npm run check` recomputes the current ones, and `node scripts/history.mjs --check`
+  rebuilds the earlier ones from the commits they were made on.
 
 **Try it:** <https://luoaini1213.github.io/counterask-webmcp/> works as a search
 page in any modern browser. Search **belt**, answer the material question, then
@@ -144,15 +146,60 @@ needs a full clone, not `--depth 1`);
 [`scripts/results.mjs`](scripts/results.mjs) writes the last one to
 [`results/bench_head.json`](results/bench_head.json).
 
-A parser tuned on its own templates can pass while failing the next phrasing
-a person tries, so the same 800 targets are also run under a second set of
-phrasings it was never tuned on (`--holdout`: "skip the", "avoid", "max $40",
-"I have 40 dollars to spend", "in the $20-$30 range", "not fussy about the
-closure"…). On the current code those score Hit@10 0.991 · Hit@1 0.900 ·
-MRR 0.935 with the same zero failures. And 80 hand-written sentences in
+The same 800 targets are also run under a second set of phrasings (`--holdout`:
+"skip the", "avoid", "max $40", "I have 40 dollars to spend", "not fussy about
+the closure"…). On the current code those score Hit@10 0.991 · Hit@1 0.900 ·
+MRR 0.935 with the same zero failures. This page used to call that set wording
+the parser "was not tuned on". That was wrong: the rules that read it came in
+the same commits as the set. And 203 hand-written sentences in
 [`scripts/parse_test.mjs`](scripts/parse_test.mjs) pin down what must be read
 and what must be left alone: *no-show socks* refuse nothing, *size 10* is not a
 budget, *41mm* is not $41, *Under Armour* is a brand.
+
+### On wording it had not seen
+
+So others wrote the sentences. Each blind set
+([`scripts/phrasings_blind.mjs`](scripts/phrasings_blind.mjs)) comes from three
+language-model writers (Claude Opus). A writer saw a description of the blanks
+and a voice to write in — a polite shopper with English as a second language, a
+parent dictating to a phone, a teenager in a chat, an agent passing on a
+request — and never the parser or anybody's sentences. Each set was committed
+before its first run. Only the first run counts: afterwards the parser was
+repaired with the set in view, and the next set came from new writers.
+
+| first run of | Hit@10 | refusals taken for wishes | "any will do" heard | the parser of November on the same sentences |
+|---|---:|---:|---:|---|
+| blind set 1, the parser of November | 0.844 | 45% | 34% | the same run |
+| blind set 2, after the first repair | 0.894 | 17% | 47% | 0.820, 42%, 22% |
+| blind set 3, after the second | 0.869 | 6% | 64% | 0.881, 31%, 43% |
+| **blind set 4, the current parser** | **0.916** | **25%** | **87%** | 0.783, 70%, 28% |
+
+The repairs: refusals that follow the value ("leather is not okay"), more ways
+to refuse, to waive and to cap a price, refusals that end at a colon, chat
+spelling. The third row is lower than the second because one repair was a
+mistake. A rule that picked one run of words as the product cost nine points on
+the third set (0.869 with it, 0.960 without) and one point on the second, the
+set it was written for (0.971 with it, 0.980 without), so it was taken out
+again. As regression tests the first three sets now score 0.990, 0.980 and
+0.988, with no refusal taken for a wish.
+
+A review after the fourth run compared the two parsers on plain requests. It
+found some that the old one had read rightly and the repaired one did not, among
+them "a belt that can't be leather" and "boots size 11 $100"; a blind set does not
+show that. They are fixed and pinned in the parser tests. All 800 sentences of the
+fourth set are still read exactly as in its first run.
+
+What the current parser still gets wrong, on the fourth set: "anything bar
+leather", "leather would be no good to him", "the one thing he won't have is
+leather" and "has ruled out leather" are taken for wishes; "any ol material will
+do", "I ain't picky on material" and "material is up to y'all" are not heard;
+"I ain't payin over $26" and "nothin under $14 or over $26" are read as at least
+$26, "my budget stops at $26" and "14 to 26 dollar belt" as around $26. They are
+listed rather than patched, so that the figure stays true of the code as it is.
+Some of the words around a request ("a lovely day", "the final choice") are still
+looked for in titles. Regular expressions
+will not catch every way to say no, which is one more reason for the
+`understood` block: the agent can see how it was read and say it again.
 
 ## Why this is the right shape for WebMCP specifically
 
@@ -377,10 +424,10 @@ Two benchmarks, both self-supervised from the product records, both seeded:
 - [`scripts/agentbench.mjs`](scripts/agentbench.mjs) — the caller an agent
   relays: a sentence with filler, stated attributes, a refusal, a budget.
   **Hit@10 0.993 · Hit@1 0.904 · MRR 0.937 · 1.08 turns**, with every
-  listening check at zero failures. Under held-out phrasings: Hit@10 0.991 ·
-  Hit@1 0.900 · MRR 0.935, still zero failures. `SHOPPER=menu` runs either
+  listening check at zero failures. On wording it had not seen: Hit@10 0.916 ·
+  Hit@1 0.843 · MRR 0.870, see above. `SHOPPER=menu` runs either
   benchmark with a shopper who can only pick from the four options shown.
-- [`scripts/parse_test.mjs`](scripts/parse_test.mjs) — 80 hand-written
+- [`scripts/parse_test.mjs`](scripts/parse_test.mjs) — 203 hand-written
   sentences with what the parser must and must not take from each.
 - [`scripts/fuzz.mjs`](scripts/fuzz.mjs) — 4,000 sentences nobody wrote,
   built from fragments of every pass in random order: the parser must never
@@ -398,16 +445,16 @@ set in absolute candidates removed, and why a "clear leader" shortcut is not
 shipped — those were the two places measurement said no.
 
 `npm test` runs a smaller gate on every push and pull request: 400 keyword
-targets give Hit@10 **1.000** and Hit@1 **0.875**; 400 held-out agent
-phrasings give Hit@10 **0.985** and Hit@1 **0.890**, with zero budget or
-refusal violations (six held-out targets still miss the top ten). It fails if
+targets give Hit@10 **1.000** and Hit@1 **0.875**; 400 agent sentences
+in the second set of phrasings give Hit@10 **0.985** and Hit@1 **0.890**, with zero budget or
+refusal violations (six of those targets still miss the top ten). It fails if
 Hit@10 or Hit@1 drops below a floor (0.99 / 0.86 for keywords, 0.98 / 0.88
 for agent sentences) or if any listening check is not clean. `npm run check`
 reruns the 800-target figures above and fails if they, or any figure in this
 README's tables, drift from [`results/bench_head.json`](results/bench_head.json).
 
 Retrieval takes about two milliseconds a query on a laptop; the whole
-storefront is about 0.63 MiB gzipped.
+storefront is about 0.64 MiB gzipped.
 
 ## Running it
 
@@ -466,7 +513,8 @@ public/
 scripts/
   build_catalog.py  50,000-product source catalog -> browser index
   bench.mjs         ground truth, two-word shopper
-  agentbench.mjs    ground truth, agent-relayed sentences (--holdout for unseen phrasings)
+  agentbench.mjs    ground truth, agent-relayed sentences (--holdout, --blind1 to --blind4 for other phrasings)
+  phrasings_blind.mjs sentences written without sight of the parser, and what each set is worth
   parse_test.mjs    hand-written sentences the parser must read, and must not over-read
   search_edge_test.mjs price bounds and refusal checks against real catalogue results
   dialogue_test.mjs structured overrides, refinements, retractions and invalid answers
@@ -480,7 +528,7 @@ scripts/
   eval.mjs          pool sizes, ask rate, timing across 50 queries
   floors.mjs        the floors bench.mjs and agentbench.mjs enforce under npm test
   results.mjs       writes results/bench_head.json; --check also matches it against this README
-  history.mjs       rebuilds results/history.json from the pre-parser and pre-rebuild commits
+  history.mjs       rebuilds results/history.json from the pre-parser, pre-rebuild and blind-set commits
   hygiene_check.mjs no local machine paths in tracked files
   experiments/      one-off tuning measurements, each described in its README
   video/            the CDP driver used to record the demo

@@ -11,6 +11,9 @@
 //   parser    619981d  the commit that added the parser: same 800 sentences,
 //                      same catalogue build
 //   preIndex  796b926  the last commit before the attribute index was rebuilt
+//   blind     the first run of each blind set of phrasings, on the commit that
+//             added it, next to the same sentences read by the parser of
+//             3fbf74d, the last one before those sets existed
 //
 //   node scripts/history.mjs          # write results/history.json
 //   node scripts/history.mjs --check  # recompute, exit 1 if it differs
@@ -33,6 +36,16 @@ export const COMMITS = {
   parser: '619981dc1bda2a3b94575d580aab1afc8f24ab1e',
   preIndex: '796b926186fb143511230e4db21939d4a39d8eb5',
 };
+
+// The commit that added each blind set, which is the one its first run was made on.
+export const FIRST_RUNS = {
+  blind1: ['5fc71e0', 'unseen: true'],
+  blind2: ['ce3dc2a', "set: 'blind2'"],
+  blind3: ['efb2ffe', "set: 'blind3'"],
+  blind4: ['f304606', "set: 'blind4'"],
+};
+export const BLIND = Object.keys(FIRST_RUNS);
+const BEFORE_BLIND = '3fbf74d';
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
 
@@ -119,10 +132,25 @@ export function measure() {
     coverage_pct: runIn(dir, COVERAGE),
   }));
 
+  // Same sentences, two parsers: the one of that commit, then the one from before.
+  const engineBefore = git('show', `${resolve(BEFORE_BLIND)}:public/engine.js`);
+  const blind = Object.fromEntries(Object.entries(FIRST_RUNS).map(([name, [ref, options]]) => {
+    const commit = resolve(ref);
+    return [name, withWorktree(commit, (dir) => {
+      const run = `
+        const { agentBench } = await import('./scripts/agentbench.mjs');
+        const r = agentBench({ n: 800, ${options} });
+        console.log(JSON.stringify({ summary: r.summary, listening: r.listening }));`;
+      const first_run = runIn(dir, run);
+      writeFileSync(join(dir, 'public', 'engine.js'), engineBefore);
+      return { commit, first_run, parser_before: runIn(dir, run) };
+    })];
+  }));
+
   return {
     generated_by: 'node scripts/history.mjs',
-    note: 'keyword = the engine at 97e9f51 run with the agent benchmark from 619981d; parser = 619981d; preIndex = 796b926, the last commit before the attribute index rebuild. Seeded (2026), 800 targets.',
-    keyword, parser, preIndex,
+    note: 'keyword = the engine at 97e9f51 run with the agent benchmark from 619981d; parser = 619981d; preIndex = 796b926, the last commit before the attribute index rebuild. blind = first run of each blind set on the commit that added it, and the same sentences read by the parser of 3fbf74d. Seeded (2026), 800 targets.',
+    keyword, parser, preIndex, blind,
   };
 }
 

@@ -23,10 +23,15 @@ const cat = new Catalog(JSON.parse(
 const PRODUCTS = ['belt', 'wallet', 'running shoes', 'dress shirt', 'hoodie', 'wool socks', 'hiking boots', 'jeans', 'watch', 'sunglasses', 'a jacket', 'some shorts'];
 const FILLER = ["I'm looking for", 'find me', 'do you have', 'show me', 'can you recommend', 'I need', 'what about', 'any chance you have'];
 const TAIL = ['please', 'for my brother', 'for work', 'for the weekend', 'for a wedding', 'thanks', 'ideally', 'for my dad\'s birthday'];
-const BUDGET = ['under $40', 'between 20 and 30 dollars', 'not over $50', 'around $25', 'for less than 60 bucks', 'max $35', 'I have 40 dollars to spend', '$20-$30', 'over $100'];
+const BUDGET = ['under $40', 'between 20 and 30 dollars', 'not over $50', 'around $25', 'for less than 60 bucks', 'max $35', 'I have 40 dollars to spend', '$20-$30', 'over $100',
+  "don't want to spend more than $45", 'the price must not exceed 60 dollars', '$25 is my limit', 'maximum price is 30 dollars'];
 const SORT = ['cheapest', 'best rated', 'most popular', 'cheap'];
-const WAVE = ['any material is fine', "fit doesn't matter", 'no preference on closure', 'whatever fabric works', "I don't mind the sleeves"];
-const NEG = ['not', 'no', 'without', 'nothing with', "I don't want", 'skip the', 'avoid', 'anything but', 'other than'];
+const WAVE = ['any material is fine', "fit doesn't matter", 'no preference on closure', 'whatever fabric works', "I don't mind the sleeves",
+  'regardless of fit', 'the material is not important', 'closure is up to you', 'my user has no particular fit in mind', 'color: any'];
+const NEG = ['not', 'no', 'without', 'nothing with', "I don't want", 'skip the', 'avoid', 'anything but', 'other than',
+  "please don't show me", 'hard pass on', 'filter out', 'I hate', 'allergic to', "can't wear", 'exclude'];
+// The refusal after the value: read from the front, nothing here says no.
+const NEG_LAST = ['is a no for me', 'is not okay', 'ruled out', 'is out', "won't work", 'would not be acceptable', '- no thanks'];
 const forms = [];
 for (const [facet, values] of Object.entries(cat.facetForms ?? {})) {
   for (const [value, list] of Object.entries(values)) for (const form of list) forms.push({ facet, value, form });
@@ -47,7 +52,7 @@ function compose(rng) {
     if (r < 0.3) { const f = pick(rng, forms); parts.push(f.form); fired.add('stated'); }
     else if (r < 0.55) {
       const f = pick(rng, forms);
-      parts.push(`${pick(rng, NEG)} ${f.form}`);
+      parts.push(rng() < 0.7 ? `${pick(rng, NEG)} ${f.form}` : `${f.form} ${pick(rng, NEG_LAST)}`);
       truth.refused.push(f);
       fired.add('refusal');
     } else if (r < 0.7) { parts.push(`${pick(rng, NEG)} ${pick(rng, WORDS)}`); fired.add('refusal-word'); }
