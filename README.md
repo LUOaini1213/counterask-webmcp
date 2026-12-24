@@ -150,7 +150,7 @@ The same 800 targets are also run under a second set of phrasings (`--holdout`:
 the closure"…). On the current code those score Hit@10 0.991 · Hit@1 0.900 ·
 MRR 0.935 with the same zero failures. This page used to call that set wording
 the parser "was not tuned on". That was wrong: the rules that read it came in
-the same commits as the set. And 167 hand-written sentences in
+the same commits as the set. And 168 hand-written sentences in
 [`scripts/parse_test.mjs`](scripts/parse_test.mjs) pin down what must be read
 and what must be left alone: *no-show socks* refuse nothing, *size 10* is not a
 budget, *41mm* is not $41, *Under Armour* is a brand.
@@ -416,7 +416,7 @@ Two benchmarks, both self-supervised from the product records, both seeded:
   listening check at zero failures. On wording it had not seen: Hit@10 0.916 ·
   Hit@1 0.843 · MRR 0.870, see above. `SHOPPER=menu` runs either
   benchmark with a shopper who can only pick from the four options shown.
-- [`scripts/parse_test.mjs`](scripts/parse_test.mjs) — 167 hand-written
+- [`scripts/parse_test.mjs`](scripts/parse_test.mjs) — 168 hand-written
   sentences with what the parser must and must not take from each.
 - [`scripts/fuzz.mjs`](scripts/fuzz.mjs) — 4,000 sentences nobody wrote,
   built from fragments of every pass in random order: the parser must never

@@ -460,7 +460,8 @@ const ASKING = /\b(?:look|looking|filter|filtering|search|searching|shopping|hun
 // Chat spelling and the noises of thinking aloud, put into plain words first so
 // that every rule below needs one spelling only.
 const PLAIN = [
-  [/,?\s*\b(?:u+m+|u+h+|e+r+m*|eh|h+m+|mm+)\b,?/g, ' '],
+  // Not the "um" of "no-see-um", which is a sock and a mesh.
+  [/,?\s*(?<!\bsee[ -])\b(?:u+m+|u+h+|e+r+m*|eh|h+m+|mm+)\b,?/g, ' '],
   [/\bidc\b/g, "i don't care"], [/\bidm\b/g, "i don't mind"], [/\bnothin\b/g, 'nothing'], [/\banythin\b/g, 'anything'],
   [/(?<![.\w])u(?![.\w])/g, 'you'], [/\bur\b/g, 'your'], [/\bpl[sz]\b/g, 'please'], [/\bthx\b/g, 'thanks'], [/\btho\b/g, 'though'],
   [/\b(?:cuz|cos|coz)\b/g, 'because'], [/(?<=\s)'?bout\b/g, 'about'], [/\brly\b/g, 'really'], [/\bdefs?\b/g, 'definitely'],

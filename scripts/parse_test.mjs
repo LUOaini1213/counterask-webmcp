@@ -215,6 +215,7 @@ const CASES = [
   ['shoes for business', { constraints: {}, optional: ['business', 'formal', 'office'], has: ['shoes'] }],
   ['on behalf of my user, I would like to request a canvas wallet, thanks in advance', { constraints: { material: ['canvas'] }, has: ['wallet'], lacks: ['behalf', 'request', 'advance'] }],
   ['keen for some keen hiking shoes, cheers', { has: ['keen', 'shoes'], constraints: { occasion: ['outdoor'] } }],
+  ['defeet levitator no see um sock', { exclude: {}, excludeTerms: [], has: ['sock'] }],
   ['guy quiksilver', { has: ['guy', 'quiksilver'] }],
   ['members only jacket', { has: ['only', 'jacket'] }],
   ['life is good t-shirt', { has: ['good', 't-shirt'] }],
